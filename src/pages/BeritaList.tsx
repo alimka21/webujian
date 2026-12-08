@@ -1,12 +1,13 @@
-import { toast } from 'sonner';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { GraduationCap, ArrowLeft, Calendar, AlertTriangle, FileText, Search, ArrowRight } from 'lucide-react';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
+import { Calendar, Search, ArrowRight, Newspaper, X, Loader2 } from 'lucide-react';
 import { Pagination } from '../components/ui/pagination';
+import { ErrorState } from '../components/ui/ErrorState';
+import { Reveal } from '../components/ui/Reveal';
 import api from '../lib/api';
 import SiteFooter from '../components/SiteFooter';
+import PublicNavbar from '../components/layout/PublicNavbar';
+import PublicPageHeader from '../components/layout/PublicPageHeader';
 
 const PAGE_SIZE = 9;
 
@@ -32,6 +33,8 @@ export default function BeritaList() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  // Dinaikkan untuk memaksa fetch ulang (tombol "Muat Ulang")
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const fetchBerita = async () => {
@@ -43,129 +46,155 @@ export default function BeritaList() {
         setTotal(res.total || 0);
       } catch (err: any) {
         setErrorMsg(err.message || 'Gagal memuat berita');
-        toast.error(err.message || 'Gagal memuat berita');
       } finally {
         setIsLoading(false);
       }
     };
     fetchBerita();
     window.scrollTo(0, 0);
-  }, [page]);
+  }, [page, reloadKey]);
+
+  useEffect(() => { document.title = 'Berita & Pengumuman'; }, []);
 
   const q = search.toLowerCase().trim();
   const filtered = q
     ? items.filter(b => b.judul.toLowerCase().includes(q) || (b.ringkasan ?? '').toLowerCase().includes(q))
     : items;
+  // Halaman pertama tanpa pencarian → artikel terbaru ditampilkan besar
+  const tampilkanSorotan = page === 1 && !q && filtered.length > 1;
+  const [sorotan, ...sisanya] = filtered;
+  const grid = tampilkanSorotan ? sisanya : filtered;
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      {/* Navbar */}
-      <nav className="h-16 bg-surface/95 backdrop-blur-md border-b border-outline-variant sticky top-0 z-40">
-        <div className="max-w-6xl mx-auto px-4 h-full flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center shrink-0">
-              <GraduationCap className="w-5 h-5" />
-            </div>
-            <span className="font-bold text-xl tracking-tight text-primary hidden sm:block">Beranda</span>
-          </Link>
-          <Link to="/">
-            <Button variant="outline" size="sm">
-              <ArrowLeft className="w-4 h-4 mr-1.5" /> Kembali
-            </Button>
-          </Link>
-        </div>
-      </nav>
+      <PublicNavbar />
 
-      {/* Hero */}
-      <header className="bg-primary text-on-primary py-12 md:py-16">
-        <div className="max-w-6xl mx-auto px-4">
-          <p className="text-label-sm uppercase tracking-wider font-bold text-on-primary/70 mb-2">Informasi Terkini</p>
-          <h1 className="text-headline-lg leading-tight">Berita & Pengumuman</h1>
-          <p className="text-on-primary/85 max-w-2xl mt-3 leading-relaxed">
-            Kabar terbaru seputar prestasi siswa, kegiatan sekolah, dan informasi penting untuk seluruh warga sekolah.
-          </p>
+      <PublicPageHeader
+        eyebrow="Informasi Terkini"
+        title="Berita & Pengumuman"
+        description="Kabar terbaru seputar prestasi siswa, kegiatan sekolah, dan informasi penting untuk seluruh warga sekolah."
+        breadcrumbs={[{ label: 'Beranda', to: '/' }, { label: 'Berita' }]}
+      >
+        <div className="mt-8 max-w-xl relative">
+          <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant pointer-events-none" />
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Cari judul atau ringkasan berita..."
+            aria-label="Cari berita"
+            className="w-full h-14 rounded-full bg-white text-on-surface pl-13 pr-12 text-base shadow-xl shadow-black/10 placeholder:text-outline focus:outline-none focus:ring-4 focus:ring-tertiary-fixed/60"
+          />
+          {search && (
+            <button
+              onClick={() => setSearch('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-on-surface-variant"
+              aria-label="Hapus pencarian"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
-      </header>
+      </PublicPageHeader>
 
-      {/* Search bar — floating di atas content */}
-      <div className="max-w-6xl mx-auto px-4 -mt-8 mb-8 w-full">
-        <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant p-3">
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-variant pointer-events-none" />
-            <Input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Cari berita berdasarkan judul atau ringkasan..."
-              className="pl-10 h-11 border-0 bg-surface-container-low"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Content */}
-      <main className="flex-1 max-w-6xl mx-auto px-4 pb-16 w-full">
+      <main className="flex-1 max-w-6xl mx-auto px-4 sm:px-6 py-12 md:py-16 w-full">
         {isLoading ? (
-          <div className="py-20 flex flex-col items-center text-center">
-            <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin mb-3" />
-            <p className="text-on-surface-variant">Memuat berita...</p>
+          <div className="py-24 flex flex-col items-center text-center gap-3 text-on-surface-variant">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            <p>Memuat...</p>
           </div>
         ) : errorMsg ? (
-          <div className="py-20 flex flex-col items-center text-center">
-            <AlertTriangle className="w-12 h-12 text-error mb-3" />
-            <p className="text-error font-medium mb-1">Gagal memuat berita</p>
-            <p className="text-sm text-on-surface-variant mb-4">{errorMsg}</p>
-            <Button onClick={() => setPage(p => p)}>Muat Ulang</Button>
-          </div>
+          <ErrorState message={errorMsg} onRetry={() => setReloadKey(k => k + 1)} />
         ) : filtered.length === 0 ? (
-          <div className="py-20 flex flex-col items-center text-center">
-            <FileText className="w-12 h-12 text-outline-variant mb-3" />
-            <p className="text-on-surface-variant">
-              {q ? 'Tidak ada berita yang cocok dengan pencarian.' : 'Belum ada berita yang dipublikasikan.'}
+          <div className="py-20 flex flex-col items-center text-center gap-3 rounded-[1.75rem] border-2 border-dashed border-outline-variant">
+            <Newspaper className="w-12 h-12 text-outline-variant" />
+            <p className="font-semibold text-on-surface">
+              {q ? 'Tidak ada berita yang cocok' : 'Belum ada berita'}
             </p>
+            <p className="text-sm text-on-surface-variant max-w-sm">
+              {q ? `Coba kata kunci lain selain "${search}".` : 'Berita dan pengumuman sekolah akan tampil di sini setelah dipublikasikan.'}
+            </p>
+            {q ? (
+              <button onClick={() => setSearch('')} className="mt-2 rounded-full bg-primary text-on-primary h-10 px-5 text-sm font-semibold hover:bg-primary-container transition-colors">
+                Hapus Pencarian
+              </button>
+            ) : (
+              <Link to="/" className="mt-2 rounded-full bg-primary text-on-primary h-10 px-5 text-sm font-semibold inline-flex items-center hover:bg-primary-container transition-colors">
+                Kembali ke Beranda
+              </Link>
+            )}
           </div>
         ) : (
           <>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filtered.map(b => (
+            {q && (
+              <p className="mb-6 text-sm text-on-surface-variant">
+                {filtered.length} hasil untuk <span className="font-semibold text-on-surface">"{search}"</span> di halaman ini
+              </p>
+            )}
+
+            {tampilkanSorotan && sorotan && (
+              <Reveal className="mb-10">
                 <Link
-                  to={`/berita/${b.slug}`}
-                  key={b.id}
-                  className="group flex flex-col h-full bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition-all"
+                  to={`/berita/${sorotan.slug}`}
+                  className="group grid md:grid-cols-2 rounded-[2rem] bg-surface-container-lowest ring-1 ring-outline-variant/70 overflow-hidden hover:shadow-xl hover:ring-primary/30 transition-all"
                 >
-                  <div className="aspect-video bg-surface-container overflow-hidden">
-                    {b.imageUrl ? (
-                      <img
-                        src={b.imageUrl}
-                        alt={b.judul}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
+                  <div className="aspect-[16/10] md:aspect-auto md:min-h-[320px] bg-surface-container overflow-hidden">
+                    {sorotan.imageUrl ? (
+                      <img src={sorotan.imageUrl} alt={sorotan.judul} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-outline-variant">
-                        <FileText className="w-12 h-12" />
-                      </div>
+                      <div className="w-full h-full flex items-center justify-center text-outline-variant"><Newspaper className="w-16 h-16" /></div>
                     )}
                   </div>
-                  <div className="p-5 flex flex-col flex-1">
-                    <div className="flex items-center gap-1.5 text-label-sm text-on-surface-variant uppercase tracking-wider mb-2 font-medium">
-                      <Calendar className="w-3.5 h-3.5" />
-                      {formatDate(b.publishedAt ?? b.createdAt)}
+                  <div className="p-7 md:p-10 flex flex-col justify-center">
+                    <div className="flex items-center gap-3 mb-4 text-xs">
+                      <span className="font-semibold text-on-tertiary-fixed bg-tertiary-fixed px-2.5 py-1 rounded-full">Terbaru</span>
+                      <span className="text-on-surface-variant inline-flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" />{formatDate(sorotan.publishedAt ?? sorotan.createdAt)}</span>
                     </div>
-                    <h2 className="font-bold text-on-surface text-lg leading-tight mb-2 line-clamp-2 group-hover:text-primary transition-colors">
-                      {b.judul}
+                    <h2 className="font-display text-2xl md:text-3xl font-extrabold text-on-surface leading-tight mb-3 group-hover:text-primary transition-colors">
+                      {sorotan.judul}
                     </h2>
-                    {b.ringkasan && (
-                      <p className="text-sm text-on-surface-variant line-clamp-3 leading-relaxed">{b.ringkasan}</p>
-                    )}
-                    <span className="mt-4 text-label-sm font-bold uppercase tracking-wider text-primary inline-flex items-center gap-1">
-                      Baca selengkapnya <ArrowRight className="w-3 h-3" />
+                    {sorotan.ringkasan && <p className="text-on-surface-variant leading-relaxed line-clamp-3">{sorotan.ringkasan}</p>}
+                    <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+                      Baca selengkapnya <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                     </span>
                   </div>
                 </Link>
+              </Reveal>
+            )}
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {grid.map((b, i) => (
+                <Reveal key={b.id} delay={(i % 3) * 0.06}>
+                  <Link
+                    to={`/berita/${b.slug}`}
+                    className="group flex flex-col h-full rounded-[1.5rem] bg-surface-container-lowest ring-1 ring-outline-variant/70 overflow-hidden hover:shadow-lg hover:ring-primary/30 hover:-translate-y-0.5 transition-all"
+                  >
+                    <div className="aspect-[16/10] bg-surface-container overflow-hidden">
+                      {b.imageUrl ? (
+                        <img src={b.imageUrl} alt={b.judul} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-outline-variant"><Newspaper className="w-12 h-12" /></div>
+                      )}
+                    </div>
+                    <div className="p-6 flex flex-col flex-1">
+                      <p className="flex items-center gap-1.5 text-xs text-on-surface-variant mb-2.5">
+                        <Calendar className="w-3.5 h-3.5" />
+                        {formatDate(b.publishedAt ?? b.createdAt)}
+                      </p>
+                      <h2 className="font-display text-lg font-bold text-on-surface leading-snug mb-2 line-clamp-2 group-hover:text-primary transition-colors">
+                        {b.judul}
+                      </h2>
+                      {b.ringkasan && <p className="text-sm text-on-surface-variant line-clamp-3 leading-relaxed">{b.ringkasan}</p>}
+                      <span className="mt-auto pt-5 text-sm font-semibold text-primary inline-flex items-center gap-1.5">
+                        Baca selengkapnya <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                      </span>
+                    </div>
+                  </Link>
+                </Reveal>
               ))}
             </div>
 
             {!q && total > PAGE_SIZE && (
-              <div className="mt-10 bg-surface-container-lowest border border-outline-variant rounded-xl">
+              <div className="mt-12 rounded-2xl bg-surface-container-lowest ring-1 ring-outline-variant/70">
                 <Pagination
                   currentPage={page}
                   totalItems={total}

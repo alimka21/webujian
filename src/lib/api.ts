@@ -80,10 +80,14 @@ async function request<T = any>(
   }
 
   if (!res.ok) {
-    throw new ApiError(
-      data?.error || data || `Request failed (${res.status})`,
-      res.status
-    );
+    // Body non-JSON (mis. halaman HTML 404/502 dari proxy hosting) jangan
+    // ditampilkan mentah ke pengguna — pakai pesan umum.
+    const isHtml = typeof data === "string" && /^\s*</.test(data);
+    const message =
+      data?.error ||
+      (typeof data === "string" && data && !isHtml && data.length < 300 ? data : "") ||
+      (res.status >= 500 ? "Server sedang bermasalah. Coba lagi nanti." : `Permintaan gagal (${res.status})`);
+    throw new ApiError(message, res.status);
   }
 
   return data;

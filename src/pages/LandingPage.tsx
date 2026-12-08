@@ -1,20 +1,22 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Button } from '../components/ui/button';
+import { Link, useLocation } from 'react-router-dom';
 import {
-  GraduationCap, ArrowRight, FileText, CalendarCheck, ClipboardList,
-  Newspaper, ShieldCheck, Users, Briefcase, BookOpen,
-  Target, Compass, Lightbulb, Quote, User as UserIcon,
+  GraduationCap, ArrowRight, ArrowUpRight, FileText, CalendarCheck, ClipboardList,
+  Newspaper, ShieldCheck, Users, Briefcase, BookOpen, Calendar,
+  Target, Compass, Lightbulb, Quote, User as UserIcon, Building2, Sparkles,
 } from 'lucide-react';
 import SiteFooter from '../components/SiteFooter';
+import PublicNavbar from '../components/layout/PublicNavbar';
+import { Reveal } from '../components/ui/Reveal';
+import api from '../lib/api';
+import { useSiteConfig, isSiteConfigLoaded } from '../hooks/useSiteConfig';
+import { cn } from '../lib/utils';
 
 // Whitelist nama ikon Lucide yg boleh dipilih admin untuk fitur unggulan
 const FITUR_ICON_MAP: Record<string, React.ElementType> = {
   FileText, CalendarCheck, GraduationCap, ClipboardList, Newspaper,
   ShieldCheck, Users, BookOpen, Briefcase, Target, Compass, Lightbulb,
 };
-import api from '../lib/api';
-import { useSiteConfig } from '../hooks/useSiteConfig';
 
 // Fallback config — dipakai kalau admin belum atur SiteSettings
 const DEFAULT_CONFIG = {
@@ -25,6 +27,9 @@ const DEFAULT_CONFIG = {
   logoUrl: '',
   faviconUrl: '',
   heroImageUrl: '',
+  heroBadge: '',
+  heroTitle: '',
+  heroSubtitle: '',
   profilImageUrl: '',
   statSiswaValue: '1,250+',
   statSiswaLabel: 'Siswa Aktif',
@@ -57,18 +62,48 @@ const DEFAULT_FITUR: FiturItem[] = [
   { icon: 'FileText', title: 'Ujian Online',
     desc: 'Bank soal lengkap dengan timer otomatis, anti-cheat, dan koreksi instan. Hasil & rekap nilai langsung tersedia.' },
   { icon: 'CalendarCheck', title: 'Presensi Digital',
-    desc: 'Catat kehadiran siswa per sesi pelajaran. Setiap guru punya rekap presensi sendiri, export Excel.' },
+    desc: 'Catat kehadiran siswa per sesi pelajaran. Rekap bulanan & semester, siap diunduh dalam format Excel.' },
   { icon: 'GraduationCap', title: 'Tracer Alumni',
     desc: 'Lulusan bisa daftar mandiri. Lihat sebaran karir & pendidikan alumni lewat statistik publik.' },
 ];
 
-// (HERO_FEATURES dihapus — hero sekarang pakai image + floating card, bukan icon grid)
+const formatTanggal = (iso: string) =>
+  new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** Judul section yang konsisten di seluruh landing page. */
+function SectionHeading({ eyebrow, title, desc, align = 'center', tone = 'light' }: {
+  eyebrow: string; title: React.ReactNode; desc?: React.ReactNode; align?: 'center' | 'left'; tone?: 'light' | 'dark';
+}) {
+  return (
+    <div className={cn('max-w-2xl', align === 'center' && 'mx-auto text-center')}>
+      <p className={cn(
+        'inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] mb-3',
+        tone === 'dark' ? 'text-tertiary-fixed' : 'text-on-tertiary-container'
+      )}>
+        <span className={cn('w-6 h-px', tone === 'dark' ? 'bg-tertiary-fixed' : 'bg-on-tertiary-container')} />
+        {eyebrow}
+      </p>
+      <h2 className={cn(
+        'font-display text-3xl md:text-4xl font-extrabold tracking-tight leading-tight text-balance',
+        tone === 'dark' ? 'text-white' : 'text-on-surface'
+      )}>
+        {title}
+      </h2>
+      {desc && (
+        <p className={cn('mt-4 text-base md:text-lg leading-relaxed', tone === 'dark' ? 'text-on-primary/75' : 'text-on-surface-variant')}>
+          {desc}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export default function LandingPage() {
-  const navigate = useNavigate();
+  const location = useLocation();
   const [berita, setBerita] = useState<any[]>([]);
   const [alumniStats, setAlumniStats] = useState<Record<string, number>>({});
   const [totalSiswa, setTotalSiswa] = useState<number | null>(null);
+  const [tabProfil, setTabProfil] = useState<'visi' | 'misi' | 'tujuan'>('visi');
   // Site config via shared hook (dedupe — semua komponen share 1 fetch)
   const siteConfig = useSiteConfig();
 
@@ -86,13 +121,13 @@ export default function LandingPage() {
   const [isLoadingBerita, setIsLoadingBerita] = useState(true);
   const [isLoadingAlumni, setIsLoadingAlumni] = useState(true);
   const [isLoadingStats, setIsLoadingStats] = useState(true);
-  // siteConfig hook tidak expose isLoaded flag — derive dari presence
-  // namaSekolah (selalu ada di config valid, undefined saat init kosong).
-  const isCfgLoaded = !!(siteConfig as any).namaSekolah;
+  // Selesai dimuat bila namaSekolah ada, ATAU fetch config sudah selesai
+  // (termasuk gagal) — supaya placeholder tidak tertinggal selamanya.
+  const isCfgLoaded = !!(siteConfig as any).namaSekolah || isSiteConfigLoaded();
 
   useEffect(() => {
     Promise.all([
-      api.get('/api/berita?limit=3').catch(() => ({ data: [] })),
+      api.get('/api/berita?limit=4').catch(() => ({ data: [] })),
       api.get('/api/alumni/stats').catch(() => ({ perStatus: {} })),
       api.get('/api/stats').catch(() => ({ totalSiswa: null })),
     ]).then(([resBerita, resAlumni, resStats]) => {
@@ -135,10 +170,15 @@ export default function LandingPage() {
     }
   }, [cfg.namaSekolah, cfg.faviconUrl]);
 
-  const scrollTo = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
-  };
+  // Datang dari halaman lain via "/#section" → scroll ke section setelah konten siap.
+  useEffect(() => {
+    if (!location.hash || !isCfgLoaded) return;
+    const id = location.hash.slice(1);
+    const t = setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 80);
+    return () => clearTimeout(t);
+  }, [location.hash, isCfgLoaded]);
+
+  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
 
   // Parse fitur unggulan JSON dari config; fallback ke default kalau invalid/kosong
   const fiturList: FiturItem[] = useMemo(() => {
@@ -162,442 +202,529 @@ export default function LandingPage() {
   const misiList = (cfg.misi || '').split('\n').map(s => s.trim()).filter(Boolean);
   const showProfil = !!(cfg.sejarah?.trim() || cfg.visi?.trim() || cfg.misi?.trim() || cfg.tujuan?.trim() || cfg.profilImageUrl?.trim());
   const showSambutan = !!(cfg.kepsekSambutan?.trim() || cfg.kepsekNama?.trim() || cfg.kepsekFotoUrl?.trim());
+  const profilTabs = ([
+    { key: 'visi', label: 'Visi', Icon: Target, show: !!cfg.visi?.trim() },
+    { key: 'misi', label: 'Misi', Icon: Compass, show: misiList.length > 0 },
+    { key: 'tujuan', label: 'Tujuan', Icon: Lightbulb, show: !!cfg.tujuan?.trim() },
+  ] as const).filter(t => t.show);
+  const activeTab = profilTabs.some(t => t.key === tabProfil) ? tabProfil : profilTabs[0]?.key;
 
   const totalAlumni = Object.values(alumniStats).reduce((sum, n) => sum + (n || 0), 0);
-  const alumniBekerja = alumniStats.BEKERJA || 0;
-  const alumniKuliah = alumniStats.KULIAH || 0;
-  const alumniWirausaha = alumniStats.WIRAUSAHA || 0;
+  const alumniRincian = [
+    { Icon: Briefcase, label: 'Bekerja', value: alumniStats.BEKERJA || 0 },
+    { Icon: GraduationCap, label: 'Kuliah', value: alumniStats.KULIAH || 0 },
+    { Icon: Building2, label: 'Wirausaha', value: alumniStats.WIRAUSAHA || 0 },
+  ];
+
+  const statSiswa = isLoadingStats ? '—' : (totalSiswa !== null && totalSiswa > 0 ? `${totalSiswa.toLocaleString('id-ID')}+` : (cfg.statSiswaValue || '—'));
+  const stats = [
+    { icon: Users, label: cfg.statSiswaLabel || 'Siswa Aktif', value: statSiswa },
+    { icon: GraduationCap, label: cfg.statGuruLabel || 'Tenaga Pendidik', value: cfg.statGuruValue || '—' },
+    // Alumni AUTO dari API — real-time count dari DB
+    { icon: BookOpen, label: cfg.statAlumniLabel || 'Alumni Terdata', value: isLoadingAlumni ? '—' : (totalAlumni > 0 ? `${totalAlumni.toLocaleString('id-ID')}+` : '—') },
+    { icon: Calendar, label: cfg.statTahunLabel || 'Berdiri Sejak', value: cfg.statTahunValue || '—' },
+  ];
+
+  const heroBadge = cfg.heroBadge || (cfg.jenjang ? `Jenjang ${cfg.jenjang} · Portal Akademik` : 'Portal Akademik Digital');
+  const heroTitle = cfg.heroTitle || cfg.namaSekolah;
+  const heroSubtitle = cfg.heroSubtitle || cfg.deskripsi;
+  const heroImage = cfg.heroImageUrl || cfg.profilImageUrl;
+
+  const [beritaUtama, ...beritaLain] = berita;
 
   return (
     <div className="min-h-screen bg-background text-on-background">
-      {/* ═════════════════ 1. NAVBAR ═════════════════ */}
-      <nav className="sticky top-0 z-40 h-16 bg-surface/95 backdrop-blur-md border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-full flex items-center justify-between">
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => window.scrollTo(0, 0)}>
-            {cfg.logoUrl ? (
-              <img src={cfg.logoUrl} alt={cfg.namaSekolah} className="w-9 h-9 rounded-lg object-contain shrink-0" />
-            ) : (
-              <div className="w-9 h-9 rounded-lg bg-primary text-on-primary flex items-center justify-center shrink-0">
-                <GraduationCap className="w-5 h-5" />
-              </div>
-            )}
-            <div className="hidden sm:flex flex-col">
-              <span className="font-bold text-lg tracking-tight text-primary leading-tight">{cfg.namaSekolah}</span>
-              {cfg.jenjang && (
-                <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
-                  Jenjang {cfg.jenjang}
-                </span>
-              )}
-            </div>
-          </div>
+      <PublicNavbar variant="overlay" />
 
-          <div className="hidden md:flex items-center gap-7 text-label-md font-medium text-on-surface-variant">
-            <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="hover:text-primary transition-colors">Beranda</button>
-            {/* Always render — opacity toggle hindari layout shift saat cfg loading */}
-            <button
-              onClick={() => scrollTo('profil')}
-              aria-hidden={!(isCfgLoaded && showProfil)}
-              tabIndex={isCfgLoaded && showProfil ? 0 : -1}
-              className={`hover:text-primary transition-opacity duration-200 ${
-                isCfgLoaded && showProfil ? 'opacity-100' : 'opacity-0 pointer-events-none'
-              }`}
-            >
-              Profil
-            </button>
-            <button onClick={() => scrollTo('fitur')} className="hover:text-primary transition-colors">Fitur</button>
-            <button onClick={() => scrollTo('berita')} className="hover:text-primary transition-colors">Berita</button>
-            <button onClick={() => scrollTo('alumni')} className="hover:text-primary transition-colors">Alumni</button>
-            <button onClick={() => scrollTo('kontak')} className="hover:text-primary transition-colors">Kontak</button>
-          </div>
+      {/* ═════════════════ HERO ═════════════════ */}
+      <section id="top" className="relative overflow-hidden bg-primary text-on-primary">
+        <div className="absolute inset-0 bg-grid-light [mask-image:radial-gradient(ellipse_70%_60%_at_70%_30%,black,transparent)]" aria-hidden="true" />
+        <div className="absolute -top-40 right-[-10%] w-[40rem] h-[40rem] rounded-full bg-primary-container blur-3xl opacity-80" aria-hidden="true" />
+        <div className="absolute bottom-[-12rem] left-[-8rem] w-[30rem] h-[30rem] rounded-full bg-secondary/45 blur-3xl" aria-hidden="true" />
 
-          <Button onClick={() => navigate('/login')} size="sm" className="text-white">
-            Login Portal
-          </Button>
-        </div>
-      </nav>
-
-      {/* ═════════════════ 2. HERO ═════════════════ */}
-      <section className="relative bg-primary text-on-primary px-4 sm:px-6 py-20 sm:py-28 overflow-hidden">
-        {/* Soft glow accents */}
-        <div className="absolute inset-0 opacity-20 pointer-events-none">
-          <div className="absolute -top-24 -right-24 w-96 h-96 bg-tertiary-fixed rounded-full blur-3xl" />
-          <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-primary-container rounded-full blur-3xl" />
-        </div>
-        <div className="max-w-7xl mx-auto relative z-10 grid md:grid-cols-2 gap-12 items-center">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-32 pb-40 md:pt-40 md:pb-48 grid lg:grid-cols-[1.1fr_1fr] gap-14 items-center">
+          {/* Tanpa animasi masuk: teks hero adalah elemen LCP, jangan ditunda */}
           <div className="space-y-7">
-            <span className="inline-flex items-center gap-2 rounded-full bg-on-primary/10 border border-on-primary/15 px-3 py-1 text-label-sm font-bold uppercase tracking-wider">
-              <span className="w-2 h-2 rounded-full bg-tertiary-fixed animate-pulse" />
-              {cfg.namaSekolah}
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 ring-1 ring-white/20 px-3.5 py-1.5 text-xs font-semibold tracking-wide backdrop-blur">
+              <span className="relative flex w-2 h-2">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-tertiary-fixed opacity-75 animate-ping" />
+                <span className="relative inline-flex w-2 h-2 rounded-full bg-tertiary-fixed" />
+              </span>
+              {heroBadge}
             </span>
-            <h1 className="text-headline-lg leading-tight">
-              Portal Akademik <br className="hidden sm:block" />
-              <span className="text-white">Digital</span>
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.05] text-balance">
+              {heroTitle}
             </h1>
-            <p className="text-lg text-on-primary/85 max-w-lg leading-relaxed">
-              {cfg.deskripsi}
+            {cfg.tagline && heroTitle !== cfg.tagline && (
+              <p className="font-display text-xl sm:text-2xl font-semibold text-tertiary-fixed leading-snug max-w-xl">
+                {cfg.tagline}
+              </p>
+            )}
+            <p className="text-base sm:text-lg text-on-primary/80 max-w-xl leading-relaxed">
+              {heroSubtitle}
             </p>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <button
-                onClick={() => navigate('/login')}
-                className="inline-flex items-center gap-2 rounded-full bg-on-primary text-primary px-7 py-3 font-bold uppercase tracking-wider text-label-md hover:bg-on-primary/90 active:translate-y-px transition-all shadow-sm"
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-2 rounded-full bg-tertiary-fixed text-on-tertiary-fixed h-12 px-7 font-semibold hover:bg-white transition-colors active:translate-y-px shadow-lg shadow-black/10"
               >
-                Login Portal <ArrowRight className="w-4 h-4" />
-              </button>
+                Masuk Portal <ArrowRight className="w-4 h-4" />
+              </Link>
               <button
-                onClick={() => scrollTo('fitur')}
-                className="inline-flex items-center gap-2 rounded-full border border-on-primary/30 text-on-primary px-7 py-3 font-bold uppercase tracking-wider text-label-md hover:bg-on-primary/10 transition-all"
+                onClick={() => scrollTo(showSambutan ? 'sambutan' : showProfil ? 'profil' : 'fitur')}
+                className="inline-flex items-center gap-2 rounded-full ring-1 ring-white/30 text-white h-12 px-7 font-semibold hover:bg-white/10 transition-colors"
               >
-                Lihat Fitur
+                Kenali Sekolah Kami
               </button>
             </div>
           </div>
 
-          {/* Image besar + floating "Ujian Online" card */}
-          <div className="relative group">
-            <div className="absolute -inset-4 bg-gradient-to-tr from-tertiary-fixed/20 to-transparent rounded-[2rem] blur-2xl group-hover:blur-3xl transition-all" />
-            <div className="relative aspect-[4/3] rounded-[2rem] overflow-hidden border-4 border-on-primary/10 shadow-2xl bg-on-primary/5">
-              {cfg.heroImageUrl ? (
-                <img
-                  src={cfg.heroImageUrl}
-                  alt={cfg.namaSekolah}
-                  className="w-full h-full object-cover"
-                />
-              ) : cfg.profilImageUrl ? (
-                <img
-                  src={cfg.profilImageUrl}
-                  alt={cfg.namaSekolah}
-                  className="w-full h-full object-cover"
-                />
+          <Reveal delay={0.15} className="relative hidden sm:block">
+            <div className="absolute -inset-6 rounded-[2.5rem] bg-gradient-to-tr from-on-tertiary-container/30 via-transparent to-white/10 blur-2xl" aria-hidden="true" />
+            <div className="relative aspect-[4/3] rounded-[2rem] overflow-hidden ring-1 ring-white/15 shadow-2xl bg-white/5">
+              {heroImage ? (
+                <img src={heroImage} alt={cfg.namaSekolah} className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <GraduationCap className="w-32 h-32 text-on-primary/30" />
+                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary-container to-primary">
+                  <GraduationCap className="w-32 h-32 text-white/25" />
                 </div>
               )}
+              <div className="absolute inset-0 bg-gradient-to-t from-primary/50 via-transparent to-transparent" aria-hidden="true" />
             </div>
-          </div>
+            {/* Kartu melayang */}
+            <div className="absolute -left-6 bottom-10 flex items-center gap-3 rounded-2xl bg-white text-on-surface px-4 py-3 shadow-xl">
+              <span className="w-10 h-10 rounded-xl bg-secondary-container text-on-secondary-container flex items-center justify-center">
+                <ShieldCheck className="w-5 h-5" />
+              </span>
+              <span>
+                <span className="block text-sm font-bold">Ujian Online</span>
+                <span className="block text-xs text-on-surface-variant">Timer & anti-cheat aktif</span>
+              </span>
+            </div>
+            <div className="absolute -right-4 top-8 flex items-center gap-3 rounded-2xl bg-white text-on-surface px-4 py-3 shadow-xl">
+              <span className="w-10 h-10 rounded-xl bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center">
+                <Sparkles className="w-5 h-5" />
+              </span>
+              <span>
+                <span className="block text-sm font-bold tabular-nums">{statSiswa}</span>
+                <span className="block text-xs text-on-surface-variant">{cfg.statSiswaLabel || 'Siswa Aktif'}</span>
+              </span>
+            </div>
+          </Reveal>
         </div>
       </section>
 
-      {/* ═════════════════ 2.5 SAMBUTAN KEPALA SEKOLAH ═════════════════ */}
-      {/* Placeholder min-h saat cfg loading — hindari shift kalau section muncul.
-          Setelah cfg loaded: render section asli kalau ada konten, null kalau kosong. */}
-      {!isCfgLoaded ? (
-        <div className="bg-surface min-h-[500px]" aria-hidden="true" />
-      ) : showSambutan && (
-        <section id="sambutan" className="bg-surface px-4 sm:px-6 py-20">
-          <div className="max-w-6xl mx-auto">
-            <div className="text-center mb-12">
-              <p className="text-label-sm text-on-surface-variant uppercase tracking-wider font-bold mb-2">Sambutan</p>
-              <h2 className="text-headline-md text-on-surface">Kata Sambutan {cfg.kepsekJabatan || 'Kepala Sekolah'}</h2>
-            </div>
-            {/* Card besar dgn quote icon di sudut atas-kanan + foto miring kiri */}
-            <div className="relative flex flex-col md:flex-row items-center gap-12 bg-surface-container-lowest p-8 md:p-12 rounded-3xl border border-outline-variant shadow-sm">
-              <Quote className="absolute top-8 right-8 w-24 h-24 text-primary/10 pointer-events-none" />
-              <div className="w-64 flex-shrink-0 text-center relative z-10">
-                {cfg.kepsekFotoUrl ? (
-                  <img
-                    src={cfg.kepsekFotoUrl}
-                    alt={cfg.kepsekNama || 'Kepala Sekolah'}
-                    className="w-56 h-72 mx-auto mb-6 rounded-2xl object-cover border-8 border-surface-container-lowest shadow-lg rotate-[-2deg] transition-transform hover:rotate-0"
-                  />
-                ) : (
-                  <div className="w-56 h-72 mx-auto mb-6 rounded-2xl bg-surface-container border border-outline-variant flex items-center justify-center rotate-[-2deg] transition-transform hover:rotate-0">
-                    <UserIcon className="w-20 h-20 text-outline-variant" />
-                  </div>
+      {/* ═════════════════ STATISTIK (kartu melayang di tepi hero) ═════════════════ */}
+      <section id="statistik" className="relative z-10 px-4 sm:px-6 -mt-24 md:-mt-28">
+        <div className="max-w-6xl mx-auto">
+          <div className="grid grid-cols-2 lg:grid-cols-4 rounded-3xl bg-surface-container-lowest shadow-[0_20px_60px_-15px_rgb(0_35_111/0.25)] ring-1 ring-outline-variant/60 overflow-hidden">
+            {stats.map(({ icon: Icon, label, value }, i) => (
+              <div
+                key={label}
+                className={cn(
+                  'p-6 md:p-8 flex flex-col gap-3',
+                  i % 2 === 1 && 'border-l border-outline-variant/60',
+                  i >= 2 && 'border-t lg:border-t-0 border-outline-variant/60',
+                  i === 2 && 'lg:border-l'
                 )}
-                {cfg.kepsekNama && <h3 className="text-headline-sm text-primary">{cfg.kepsekNama}</h3>}
-                <p className="text-on-surface-variant text-sm font-medium">{cfg.kepsekJabatan || 'Kepala Sekolah'}</p>
-              </div>
-              <div className="flex-1 relative z-10">
-                <p className="text-on-surface-variant leading-relaxed italic text-base sm:text-lg whitespace-pre-wrap">
-                  {cfg.kepsekSambutan || 'Selamat datang di portal sekolah kami.'}
-                </p>
-                <div className="mt-8 flex gap-2">
-                  <span className="w-12 h-1 bg-primary rounded-full" />
-                  <span className="w-4 h-1 bg-tertiary-fixed rounded-full" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ═════════════════ 2.6 PROFIL SEKOLAH (Sejarah + Visi/Misi/Tujuan) ═════════════════ */}
-      {!isCfgLoaded ? (
-        <div className="bg-surface-container-low border-y border-outline-variant min-h-[700px]" aria-hidden="true" />
-      ) : showProfil && (
-        <section id="profil" className="bg-surface-container-low border-y border-outline-variant px-4 sm:px-6 py-20">
-          <div className="max-w-7xl mx-auto space-y-12">
-            <div className="text-center max-w-2xl mx-auto">
-              <p className="text-label-sm text-on-surface-variant uppercase tracking-wider font-bold mb-2">Tentang Kami</p>
-              <h2 className="text-headline-md text-on-surface">Profil Sekolah</h2>
-            </div>
-
-            {(cfg.sejarah?.trim() || cfg.profilImageUrl?.trim()) && (
-              <div className="grid md:grid-cols-2 gap-10 items-center">
-                {/* Aspect-ratio container — reserve height sebelum image load,
-                    hindari CLS dari h-auto yg bergantung natural size image */}
-                <div className="w-full aspect-[4/3] rounded-2xl overflow-hidden border border-outline-variant shadow-sm bg-surface-container">
-                  {cfg.profilImageUrl ? (
-                    <img
-                      src={cfg.profilImageUrl}
-                      alt={`Profil ${cfg.namaSekolah}`}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <BookOpen className="w-16 h-16 text-outline-variant" />
-                    </div>
-                  )}
-                </div>
+              >
+                <span className="w-11 h-11 rounded-2xl bg-primary/8 text-primary flex items-center justify-center">
+                  <Icon className="w-5 h-5" />
+                </span>
                 <div>
-                  <h3 className="text-headline-sm text-on-surface mb-3">Sejarah Singkat</h3>
-                  <p className="text-on-surface-variant leading-relaxed whitespace-pre-wrap">
-                    {cfg.sejarah || 'Belum ada cerita sejarah.'}
-                  </p>
+                  <p className="font-display text-3xl md:text-4xl font-extrabold text-primary tabular-nums tracking-tight">{value}</p>
+                  <p className="text-sm text-on-surface-variant font-medium mt-1">{label}</p>
                 </div>
-              </div>
-            )}
-
-            {(cfg.visi?.trim() || cfg.misi?.trim() || cfg.tujuan?.trim()) && (
-              <div className="grid lg:grid-cols-3 gap-4">
-                {cfg.visi?.trim() && (
-                  <div className="group bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 hover:border-primary transition-colors">
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-primary-container/15 text-primary group-hover:bg-primary group-hover:text-on-primary flex items-center justify-center shrink-0 transition-all">
-                        <Target className="w-5 h-5" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h4 className="font-bold text-primary mb-1">Visi</h4>
-                        <p className="text-label-sm text-on-surface-variant leading-relaxed whitespace-pre-wrap">{cfg.visi}</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-                {misiList.length > 0 && (
-                  <div className="group bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 hover:border-primary transition-colors">
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-primary-container/15 text-primary group-hover:bg-primary group-hover:text-on-primary flex items-center justify-center shrink-0 transition-all">
-                        <Compass className="w-5 h-5" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h4 className="font-bold text-primary mb-1">Misi</h4>
-                        <ol className="list-decimal list-inside space-y-1 text-label-sm text-on-surface-variant leading-relaxed">
-                          {misiList.map((m, i) => <li key={i}>{m}</li>)}
-                        </ol>
-                      </div>
-                    </div>
-                  </div>
-                )}
-                {cfg.tujuan?.trim() && (
-                  <div className="group bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 hover:border-primary transition-colors">
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-primary-container/15 text-primary group-hover:bg-primary group-hover:text-on-primary flex items-center justify-center shrink-0 transition-all">
-                        <Lightbulb className="w-5 h-5" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h4 className="font-bold text-primary mb-1">Tujuan</h4>
-                        <p className="text-label-sm text-on-surface-variant leading-relaxed whitespace-pre-wrap">{cfg.tujuan}</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* ═════════════════ 3. STATISTIK (banner di bg-primary) ═════════════════ */}
-      <section id="statistik" className="bg-primary text-on-primary px-4 sm:px-6 py-16">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-            {[
-              { icon: Users,         label: cfg.statSiswaLabel  || 'Siswa Aktif',     value: isLoadingStats ? '—' : (totalSiswa !== null && totalSiswa > 0 ? `${totalSiswa}+` : (cfg.statSiswaValue || '—')) },
-              { icon: GraduationCap, label: cfg.statGuruLabel   || 'Tenaga Pendidik', value: cfg.statGuruValue  || '—' },
-              // Alumni AUTO dari API — real-time count dari DB
-              { icon: BookOpen,      label: cfg.statAlumniLabel || 'Alumni Terdata',  value: isLoadingAlumni ? '—' : (totalAlumni > 0 ? `${totalAlumni}+` : '—') },
-              { icon: Briefcase,     label: cfg.statTahunLabel  || 'Berdiri Sejak',   value: cfg.statTahunValue || '—' },
-            ].map(({ icon: Icon, label, value }, i) => (
-              <div key={i} className="space-y-2">
-                <Icon className="w-9 h-9 mx-auto text-tertiary-fixed" />
-                <div className="text-4xl md:text-5xl font-extrabold tracking-tight">{value}</div>
-                <div className="text-label-md uppercase tracking-wider text-on-primary/80 font-bold">{label}</div>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ═════════════════ 4. FITUR UNGGULAN ═════════════════ */}
-      <section id="fitur" className="bg-surface px-4 sm:px-6 py-20">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-12 max-w-2xl mx-auto space-y-3">
-            <p className="text-label-sm text-on-surface-variant uppercase tracking-wider font-bold">Yang Kami Tawarkan</p>
-            <h2 className="text-headline-md text-on-surface">Fitur Unggulan</h2>
-            <p className="text-on-surface-variant">Solusi digital terintegrasi untuk seluruh aktivitas akademik sekolah.</p>
+      {/* ═════════════════ AKSES CEPAT ═════════════════ */}
+      <section className="px-4 sm:px-6 pt-20 pb-4">
+        <div className="max-w-6xl mx-auto grid md:grid-cols-3 gap-4">
+          {[
+            { to: '/login?role=SISWA', Icon: BookOpen, title: 'Siswa', desc: 'Ikuti ujian online & lihat riwayat nilai.', tone: 'bg-primary/8 text-primary' },
+            { to: '/login?role=GURU', Icon: ClipboardList, title: 'Guru', desc: 'Kelola ujian, presensi, dan rekap nilai.', tone: 'bg-secondary-container/60 text-on-secondary-container' },
+            { to: '/alumni/daftar', Icon: GraduationCap, title: 'Alumni', desc: 'Daftarkan diri di tracer alumni sekolah.', tone: 'bg-tertiary-fixed text-on-tertiary-fixed' },
+          ].map((it, i) => (
+            <Reveal key={it.title} delay={i * 0.08}>
+              <Link
+                to={it.to}
+                className="group h-full flex items-center gap-4 rounded-2xl bg-surface-container-lowest ring-1 ring-outline-variant/70 p-5 hover:ring-primary/40 hover:shadow-lg hover:-translate-y-0.5 transition-all"
+              >
+                <span className={cn('w-12 h-12 rounded-2xl flex items-center justify-center shrink-0', it.tone)}>
+                  <it.Icon className="w-6 h-6" />
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="block font-display font-bold text-on-surface">{it.title === 'Alumni' ? 'Daftar Alumni' : `Masuk sebagai ${it.title}`}</span>
+                  <span className="block text-sm text-on-surface-variant">{it.desc}</span>
+                </span>
+                <ArrowUpRight className="w-5 h-5 text-outline group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+              </Link>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      {/* ═════════════════ SAMBUTAN KEPALA SEKOLAH ═════════════════ */}
+      {/* Placeholder min-h saat cfg loading — hindari shift kalau section muncul. */}
+      {!isCfgLoaded ? (
+        <div className="min-h-[520px]" aria-hidden="true" />
+      ) : showSambutan && (
+        <section id="sambutan" className="px-4 sm:px-6 py-24">
+          <div className="max-w-6xl mx-auto grid lg:grid-cols-[minmax(0,380px)_1fr] gap-12 lg:gap-16 items-center">
+            <Reveal className="relative mx-auto w-full max-w-[340px]">
+              <div className="absolute inset-0 translate-x-4 translate-y-4 rounded-[2rem] bg-tertiary-fixed" aria-hidden="true" />
+              <div className="absolute -top-6 -left-6 w-24 h-24 bg-dots rounded-full" aria-hidden="true" />
+              {cfg.kepsekFotoUrl ? (
+                <img
+                  src={cfg.kepsekFotoUrl}
+                  alt={cfg.kepsekNama || 'Kepala Sekolah'}
+                  className="relative w-full aspect-[4/5] object-cover rounded-[2rem] shadow-xl"
+                  loading="lazy"
+                />
+              ) : (
+                <div className="relative w-full aspect-[4/5] rounded-[2rem] bg-surface-container ring-1 ring-outline-variant flex items-center justify-center">
+                  <UserIcon className="w-24 h-24 text-outline-variant" />
+                </div>
+              )}
+            </Reveal>
+            <Reveal delay={0.1}>
+              <SectionHeading align="left" eyebrow="Sambutan" title={`Kata Sambutan ${cfg.kepsekJabatan || 'Kepala Sekolah'}`} />
+              <div className="relative mt-8">
+                <Quote className="absolute -top-3 -left-2 w-12 h-12 text-primary/10" aria-hidden="true" />
+                <p className="relative text-lg md:text-xl text-on-surface leading-relaxed whitespace-pre-wrap pl-6 border-l-2 border-tertiary-fixed">
+                  {cfg.kepsekSambutan || 'Selamat datang di portal sekolah kami.'}
+                </p>
+              </div>
+              {cfg.kepsekNama && (
+                <div className="mt-8 pl-6">
+                  <p className="font-display text-lg font-bold text-primary">{cfg.kepsekNama}</p>
+                  <p className="text-sm text-on-surface-variant">{cfg.kepsekJabatan || 'Kepala Sekolah'}</p>
+                </div>
+              )}
+            </Reveal>
           </div>
-          <div className={`grid gap-6 ${fiturList.length === 1 ? 'md:grid-cols-1 max-w-xl mx-auto' : fiturList.length === 2 ? 'md:grid-cols-2 max-w-3xl mx-auto' : 'md:grid-cols-3'}`}>
+        </section>
+      )}
+
+      {/* ═════════════════ PROFIL SEKOLAH ═════════════════ */}
+      {!isCfgLoaded ? (
+        <div className="bg-surface-container-low min-h-[640px]" aria-hidden="true" />
+      ) : showProfil && (
+        <section id="profil" className="relative bg-surface-container-low px-4 sm:px-6 py-24 overflow-hidden">
+          <div className="absolute inset-0 bg-dots [mask-image:linear-gradient(to_bottom,black,transparent_60%)]" aria-hidden="true" />
+          <div className="relative max-w-6xl mx-auto space-y-14">
+            <Reveal>
+              <SectionHeading eyebrow="Tentang Kami" title="Profil Sekolah" desc={cfg.tagline} />
+            </Reveal>
+
+            {(cfg.sejarah?.trim() || cfg.profilImageUrl?.trim()) && (
+              <div className="grid md:grid-cols-2 gap-10 lg:gap-14 items-center">
+                <Reveal>
+                  {/* Aspect-ratio container — reserve height sebelum image load (hindari CLS) */}
+                  <div className="w-full aspect-[4/3] rounded-[2rem] overflow-hidden ring-1 ring-outline-variant shadow-lg bg-surface-container">
+                    {cfg.profilImageUrl ? (
+                      <img src={cfg.profilImageUrl} alt={`Profil ${cfg.namaSekolah}`} className="w-full h-full object-cover" loading="lazy" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <BookOpen className="w-16 h-16 text-outline-variant" />
+                      </div>
+                    )}
+                  </div>
+                </Reveal>
+                <Reveal delay={0.1}>
+                  <h3 className="font-display text-2xl font-bold text-on-surface mb-4">Sejarah Singkat</h3>
+                  <p className="text-on-surface-variant leading-relaxed whitespace-pre-wrap">
+                    {cfg.sejarah || 'Belum ada cerita sejarah.'}
+                  </p>
+                </Reveal>
+              </div>
+            )}
+
+            {profilTabs.length > 0 && activeTab && (
+              <Reveal>
+                <div className="rounded-[2rem] bg-surface-container-lowest ring-1 ring-outline-variant/70 shadow-sm overflow-hidden grid md:grid-cols-[240px_1fr]">
+                  <div role="tablist" aria-label="Visi, misi, dan tujuan" className="flex md:flex-col gap-1 p-3 bg-surface-container-low/60 border-b md:border-b-0 md:border-r border-outline-variant/70 overflow-x-auto">
+                    {profilTabs.map(({ key, label, Icon }) => (
+                      <button
+                        key={key}
+                        role="tab"
+                        id={`tab-${key}`}
+                        aria-selected={activeTab === key}
+                        aria-controls={`panel-${key}`}
+                        onClick={() => setTabProfil(key)}
+                        className={cn(
+                          'flex items-center gap-3 rounded-2xl px-4 py-3 text-left font-semibold transition-colors whitespace-nowrap',
+                          activeTab === key ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:bg-surface-container'
+                        )}
+                      >
+                        <Icon className="w-5 h-5 shrink-0" />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className="p-7 md:p-10 min-h-[200px]">
+                    {activeTab === 'visi' && (
+                      <p className="font-display text-xl md:text-2xl font-semibold text-on-surface leading-relaxed whitespace-pre-wrap">{cfg.visi}</p>
+                    )}
+                    {activeTab === 'misi' && (
+                      <ol className="space-y-4">
+                        {misiList.map((m, i) => (
+                          <li key={i} className="flex gap-4">
+                            <span className="w-8 h-8 rounded-full bg-primary/8 text-primary font-bold text-sm flex items-center justify-center shrink-0 tabular-nums">{i + 1}</span>
+                            <span className="text-on-surface leading-relaxed pt-1">{m}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    {activeTab === 'tujuan' && (
+                      <p className="text-lg text-on-surface leading-relaxed whitespace-pre-wrap">{cfg.tujuan}</p>
+                    )}
+                  </div>
+                </div>
+              </Reveal>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ═════════════════ FITUR UNGGULAN ═════════════════ */}
+      <section id="fitur" className="px-4 sm:px-6 py-24">
+        <div className="max-w-6xl mx-auto">
+          <Reveal>
+            <SectionHeading
+              eyebrow="Yang Kami Tawarkan"
+              title="Fitur Unggulan"
+              desc="Solusi digital terintegrasi untuk seluruh aktivitas akademik sekolah."
+            />
+          </Reveal>
+          <div className={cn(
+            'mt-14 grid gap-5',
+            fiturList.length === 1 ? 'max-w-xl mx-auto' : fiturList.length === 2 ? 'md:grid-cols-2 max-w-4xl mx-auto' : 'md:grid-cols-2 lg:grid-cols-3'
+          )}>
             {fiturList.map((f, i) => {
               const Icon = FITUR_ICON_MAP[f.icon] || FileText;
+              const unggulan = i === 0 && fiturList.length >= 3;
               return (
-                <div
-                  key={i}
-                  className="group bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 hover:border-primary hover:shadow-lg transition-all"
-                >
-                  <div className="w-16 h-16 rounded-2xl bg-primary-container/15 text-primary flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                    <Icon className="w-7 h-7" />
+                <Reveal key={i} delay={(i % 3) * 0.08} className={cn(unggulan && 'md:col-span-2 lg:col-span-1 lg:row-span-2')}>
+                  <div className={cn(
+                    'group relative h-full rounded-[1.75rem] p-7 md:p-8 overflow-hidden transition-all hover:-translate-y-1',
+                    unggulan
+                      ? 'bg-primary text-on-primary shadow-xl shadow-primary/20'
+                      : 'bg-surface-container-lowest ring-1 ring-outline-variant/70 hover:ring-primary/30 hover:shadow-lg'
+                  )}>
+                    {unggulan && <div className="absolute inset-0 bg-grid-light opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent)]" aria-hidden="true" />}
+                    <div className="relative flex flex-col h-full">
+                      <span className={cn(
+                        'w-14 h-14 rounded-2xl flex items-center justify-center mb-6 transition-transform group-hover:scale-110',
+                        unggulan ? 'bg-tertiary-fixed text-on-tertiary-fixed' : 'bg-primary/8 text-primary'
+                      )}>
+                        <Icon className="w-6 h-6" />
+                      </span>
+                      <h3 className={cn('font-display text-xl font-bold mb-2', unggulan ? 'text-white' : 'text-on-surface')}>{f.title}</h3>
+                      <p className={cn('leading-relaxed', unggulan ? 'text-on-primary/80 text-base' : 'text-on-surface-variant text-sm')}>{f.desc}</p>
+                      {unggulan && (
+                        <Link to="/login" className="mt-auto pt-8 inline-flex items-center gap-2 font-semibold text-tertiary-fixed hover:gap-3 transition-all">
+                          Mulai sekarang <ArrowRight className="w-4 h-4" />
+                        </Link>
+                      )}
+                    </div>
                   </div>
-                  <h3 className="font-bold text-primary text-lg mb-2">{f.title}</h3>
-                  <p className="text-on-surface-variant text-sm leading-relaxed">{f.desc}</p>
-                </div>
+                </Reveal>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* ═════════════════ 5. BERITA TERBARU ═════════════════ */}
-      <section id="berita" className="bg-surface-container-low border-y border-outline-variant px-4 sm:px-6 py-20">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
-            <div>
-              <p className="text-label-sm text-on-surface-variant uppercase tracking-wider font-bold mb-2">Informasi Terkini</p>
-              <h2 className="text-headline-md text-on-surface">Berita Sekolah</h2>
+      {/* ═════════════════ BERITA TERBARU ═════════════════ */}
+      <section id="berita" className="bg-surface-container-low px-4 sm:px-6 py-24">
+        <div className="max-w-6xl mx-auto">
+          <Reveal className="flex flex-wrap items-end justify-between gap-6 mb-12">
+            <SectionHeading align="left" eyebrow="Informasi Terkini" title="Berita Sekolah" />
+            <Link
+              to="/berita"
+              className="inline-flex items-center gap-2 rounded-full ring-1 ring-outline-variant bg-surface-container-lowest h-11 px-5 text-sm font-semibold text-primary hover:ring-primary/40 hover:shadow-sm transition-all"
+            >
+              Semua Berita <ArrowRight className="w-4 h-4" />
+            </Link>
+          </Reveal>
+
+          {isLoadingBerita ? (
+            <div className="grid lg:grid-cols-2 gap-6" aria-hidden="true">
+              <div className="rounded-[1.75rem] bg-surface-container-lowest ring-1 ring-outline-variant/70 overflow-hidden">
+                <div className="aspect-[16/10] bg-surface-container animate-pulse" />
+                <div className="p-6 space-y-3">
+                  <div className="h-4 w-28 bg-surface-container animate-pulse rounded" />
+                  <div className="h-6 w-3/4 bg-surface-container animate-pulse rounded" />
+                  <div className="h-4 w-full bg-surface-container animate-pulse rounded" />
+                </div>
+              </div>
+              <div className="space-y-4">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="flex gap-4 rounded-2xl bg-surface-container-lowest ring-1 ring-outline-variant/70 p-3">
+                    <div className="w-32 aspect-[4/3] rounded-xl bg-surface-container animate-pulse shrink-0" />
+                    <div className="flex-1 space-y-2 py-1">
+                      <div className="h-3 w-20 bg-surface-container animate-pulse rounded" />
+                      <div className="h-5 w-5/6 bg-surface-container animate-pulse rounded" />
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-            <Link to="/berita" className="text-primary font-bold inline-flex items-center gap-1.5 hover:underline text-label-md uppercase tracking-wider">
-              Lihat Semua <ArrowRight className="w-4 h-4" />
+          ) : berita.length === 0 ? (
+            <div className="py-16 flex flex-col items-center text-center gap-3 rounded-[1.75rem] border-2 border-dashed border-outline-variant bg-surface-container-lowest">
+              <Newspaper className="w-10 h-10 text-outline-variant" />
+              <p className="font-semibold text-on-surface">Belum ada berita</p>
+              <p className="text-sm text-on-surface-variant">Berita dan pengumuman sekolah akan tampil di sini.</p>
+            </div>
+          ) : (
+            <div className={cn('grid gap-6', beritaLain.length > 0 && 'lg:grid-cols-2')}>
+              <Reveal>
+                <Link
+                  to={`/berita/${beritaUtama.slug}`}
+                  className="group h-full flex flex-col rounded-[1.75rem] bg-surface-container-lowest ring-1 ring-outline-variant/70 overflow-hidden hover:shadow-xl hover:ring-primary/30 transition-all"
+                >
+                  <div className="aspect-[16/10] bg-surface-container overflow-hidden">
+                    {beritaUtama.imageUrl ? (
+                      <img src={beritaUtama.imageUrl} alt={beritaUtama.judul} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading="lazy" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-outline-variant"><Newspaper className="w-14 h-14" /></div>
+                    )}
+                  </div>
+                  <div className="p-6 md:p-7 flex flex-col flex-1">
+                    <div className="flex items-center gap-3 mb-3 text-xs">
+                      <span className="font-semibold text-on-tertiary-fixed bg-tertiary-fixed px-2.5 py-1 rounded-full">Terbaru</span>
+                      <span className="text-on-surface-variant">{formatTanggal(beritaUtama.publishedAt ?? beritaUtama.createdAt)}</span>
+                    </div>
+                    <h3 className="font-display text-2xl font-bold text-on-surface leading-snug mb-3 line-clamp-2 group-hover:text-primary transition-colors">
+                      {beritaUtama.judul}
+                    </h3>
+                    {beritaUtama.ringkasan && <p className="text-on-surface-variant line-clamp-3 leading-relaxed">{beritaUtama.ringkasan}</p>}
+                    <span className="mt-auto pt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+                      Baca selengkapnya <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                    </span>
+                  </div>
+                </Link>
+              </Reveal>
+              {beritaLain.length > 0 && (
+                <div className="flex flex-col gap-4">
+                  {beritaLain.slice(0, 3).map((b: any, i: number) => (
+                    <Reveal key={b.id} delay={i * 0.08}>
+                      <Link
+                        to={`/berita/${b.slug}`}
+                        className="group flex gap-4 rounded-2xl bg-surface-container-lowest ring-1 ring-outline-variant/70 p-3 hover:shadow-lg hover:ring-primary/30 transition-all"
+                      >
+                        <div className="w-32 sm:w-40 aspect-[4/3] rounded-xl overflow-hidden bg-surface-container shrink-0">
+                          {b.imageUrl ? (
+                            <img src={b.imageUrl} alt={b.judul} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-outline-variant"><Newspaper className="w-8 h-8" /></div>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0 py-1 pr-2 flex flex-col">
+                          <p className="text-xs text-on-surface-variant mb-1.5">{formatTanggal(b.publishedAt ?? b.createdAt)}</p>
+                          <h3 className="font-display font-bold text-on-surface leading-snug line-clamp-2 group-hover:text-primary transition-colors">{b.judul}</h3>
+                          {b.ringkasan && <p className="hidden sm:block text-sm text-on-surface-variant line-clamp-2 mt-1.5">{b.ringkasan}</p>}
+                        </div>
+                      </Link>
+                    </Reveal>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ═════════════════ TRACER ALUMNI ═════════════════ */}
+      <section id="alumni" className="relative overflow-hidden bg-primary text-on-primary px-4 sm:px-6 py-24">
+        <div className="absolute inset-0 bg-grid-light [mask-image:radial-gradient(ellipse_at_left,black,transparent_70%)]" aria-hidden="true" />
+        <div className="absolute -right-32 -bottom-32 w-[32rem] h-[32rem] rounded-full bg-primary-container blur-3xl" aria-hidden="true" />
+        <div className="relative max-w-6xl mx-auto grid lg:grid-cols-2 gap-14 items-center">
+          <Reveal className="space-y-6">
+            <SectionHeading
+              align="left"
+              tone="dark"
+              eyebrow="Tracer Alumni"
+              title="Lulusan kami berkarya di mana-mana"
+              desc="Pantau jejak karir & pendidikan alumni. Sudah lulus? Daftar mandiri dan jadi bagian dari komunitas."
+            />
+            <div className="flex flex-wrap gap-3">
+              <Link
+                to="/alumni/daftar"
+                className="inline-flex items-center gap-2 rounded-full bg-tertiary-fixed text-on-tertiary-fixed h-12 px-7 font-semibold hover:bg-white transition-colors active:translate-y-px"
+              >
+                Daftar Alumni <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </Reveal>
+
+          <Reveal delay={0.1}>
+            <div className="rounded-[2rem] bg-white/[0.06] ring-1 ring-white/15 backdrop-blur p-6 md:p-8">
+              <div className="flex items-end justify-between mb-6">
+                <div>
+                  <p className="text-sm text-on-primary/70">Total alumni terdata</p>
+                  <p className="font-display text-5xl font-extrabold tabular-nums tracking-tight">
+                    {isLoadingAlumni ? '—' : totalAlumni.toLocaleString('id-ID')}
+                  </p>
+                </div>
+                <Users className="w-10 h-10 text-tertiary-fixed" />
+              </div>
+              <ul className="space-y-5">
+                {alumniRincian.map(({ Icon, label, value }) => {
+                  const pct = totalAlumni > 0 ? Math.round((value / totalAlumni) * 100) : 0;
+                  return (
+                    <li key={label}>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="flex items-center gap-2 font-semibold">
+                          <Icon className="w-4 h-4 text-tertiary-fixed" /> {label}
+                        </span>
+                        <span className="text-sm tabular-nums text-on-primary/80">
+                          {isLoadingAlumni ? '—' : `${value.toLocaleString('id-ID')} · ${pct}%`}
+                        </span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-white/10 overflow-hidden" role="presentation">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-tertiary-fixed to-on-tertiary-container transition-[width] duration-1000"
+                          style={{ width: isLoadingAlumni ? '0%' : `${pct}%` }}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ═════════════════ CTA ═════════════════ */}
+      <section className="px-4 sm:px-6 py-20">
+        <Reveal className="max-w-6xl mx-auto">
+          <div className="relative overflow-hidden rounded-[2rem] bg-tertiary-fixed px-8 py-12 md:px-14 md:py-14 flex flex-col md:flex-row md:items-center justify-between gap-8">
+            <div className="absolute -right-10 -top-10 w-56 h-56 bg-dots rounded-full opacity-70" aria-hidden="true" />
+            <div className="relative max-w-xl">
+              <h2 className="font-display text-2xl md:text-3xl font-extrabold text-on-tertiary-fixed leading-tight">
+                Siap belajar dan mengajar dengan lebih mudah?
+              </h2>
+              <p className="mt-3 text-on-tertiary-fixed/80">
+                Masuk ke portal untuk mengikuti ujian, mengelola kelas, dan memantau perkembangan akademik.
+              </p>
+            </div>
+            <Link
+              to="/login"
+              className="relative inline-flex items-center justify-center gap-2 rounded-full bg-primary text-on-primary h-12 px-8 font-semibold hover:bg-primary-container transition-colors shrink-0"
+            >
+              Masuk Portal <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
-
-          <div className="grid md:grid-cols-3 gap-6">
-            {isLoadingBerita ? (
-              // Skeleton 3 card — ukuran match card berita asli (aspect-video img + 5p header/title/excerpt)
-              Array.from({ length: 3 }).map((_, i) => (
-                <div
-                  key={`skel-${i}`}
-                  className="flex flex-col bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden"
-                  aria-hidden="true"
-                >
-                  <div className="aspect-video bg-surface-container animate-pulse" />
-                  <div className="p-5 flex flex-col flex-1 space-y-3">
-                    <div className="flex items-center gap-2">
-                      <div className="h-4 w-14 bg-surface-container animate-pulse rounded" />
-                      <div className="h-4 w-20 bg-surface-container animate-pulse rounded" />
-                    </div>
-                    <div className="h-5 bg-surface-container animate-pulse rounded w-3/4" />
-                    <div className="h-4 bg-surface-container animate-pulse rounded w-full" />
-                    <div className="h-4 bg-surface-container animate-pulse rounded w-5/6" />
-                  </div>
-                </div>
-              ))
-            ) : berita.length === 0 ? (
-              <div className="md:col-span-3 py-16 text-center text-on-surface-variant border-2 border-dashed border-outline-variant rounded-xl bg-surface-container-lowest">
-                <Newspaper className="w-10 h-10 mx-auto text-outline-variant mb-2" />
-                Belum ada berita yang dipublikasikan.
-              </div>
-            ) : berita.map((b: any) => (
-              <Link
-                to={`/berita/${b.slug}`}
-                key={b.id}
-                className="group flex flex-col bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition-all"
-              >
-                <div className="aspect-video bg-surface-container overflow-hidden">
-                  {b.imageUrl ? (
-                    <img
-                      src={b.imageUrl}
-                      alt={b.judul}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-outline-variant">
-                      <Newspaper className="w-12 h-12" />
-                    </div>
-                  )}
-                </div>
-                <div className="p-5 flex flex-col flex-1">
-                  <div className="flex items-center gap-2 mb-3">
-                    <span className="text-label-sm font-bold text-primary bg-primary-container/15 px-2 py-0.5 rounded uppercase tracking-wider">
-                      Berita
-                    </span>
-                    <span className="text-label-sm text-on-surface-variant uppercase tracking-wider">
-                      {new Date(b.publishedAt ?? b.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </span>
-                  </div>
-                  <h3 className="font-bold text-on-surface text-lg leading-tight mb-2 line-clamp-2 group-hover:text-primary transition-colors">
-                    {b.judul}
-                  </h3>
-                  {b.ringkasan && (
-                    <p className="text-sm text-on-surface-variant line-clamp-2">{b.ringkasan}</p>
-                  )}
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
+        </Reveal>
       </section>
 
-      {/* ═════════════════ 6. TRACER ALUMNI TEASER ═════════════════ */}
-      <section id="alumni" className="relative bg-surface-container-low px-4 sm:px-6 py-20 overflow-hidden">
-        <div className="absolute inset-0 opacity-10 pointer-events-none">
-          <svg className="w-full h-full fill-primary" viewBox="0 0 100 100" preserveAspectRatio="none">
-            <circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" strokeWidth="0.5" />
-            <circle cx="50" cy="50" r="30" fill="none" stroke="currentColor" strokeWidth="0.5" />
-            <path d="M0,50 L100,50 M50,0 L50,100" stroke="currentColor" strokeWidth="0.2" />
-          </svg>
-        </div>
-        <div className="max-w-7xl mx-auto relative z-10">
-          <div className="grid md:grid-cols-2 gap-12 items-center">
-            <div className="space-y-5">
-              <p className="text-label-sm text-primary uppercase tracking-wider font-bold">Tracer Alumni</p>
-              <h2 className="text-headline-lg leading-tight text-on-surface">
-                Lulusan Kami Tersebar Di Mana-mana
-              </h2>
-              <p className="text-on-surface-variant leading-relaxed text-lg">
-                Pantau jejak karir & pendidikan ribuan alumni. Sudah lulus? Daftar mandiri dan jadi bagian dari komunitas.
-              </p>
-              <div className="flex flex-wrap gap-3 pt-2">
-                <button
-                  onClick={() => navigate('/alumni/daftar')}
-                  className="inline-flex items-center gap-2 rounded-full bg-primary text-on-primary px-6 py-3 font-bold uppercase tracking-wider text-label-md hover:bg-primary/90 active:translate-y-px transition-all shadow-sm"
-                >
-                  Daftar Alumni
-                </button>
-                <button
-                  onClick={() => scrollTo('statistik')}
-                  className="inline-flex items-center gap-2 rounded-full border border-primary text-primary px-6 py-3 font-bold uppercase tracking-wider text-label-md hover:bg-primary/5 transition-all"
-                >
-                  Lihat Statistik
-                </button>
-              </div>
-            </div>
-
-            {/* Stack vertikal — number kiri, icon kanan */}
-            <div className="space-y-4">
-              {[
-                { Icon: BookOpen,      label: 'Bekerja',    value: alumniBekerja },
-                { Icon: GraduationCap, label: 'Kuliah',     value: alumniKuliah },
-                { Icon: Briefcase,     label: 'Wirausaha',  value: alumniWirausaha },
-              ].map(({ Icon, label, value }, i) => (
-                <div
-                  key={i}
-                  className="group bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex justify-between items-center hover:border-primary transition-all shadow-sm"
-                >
-                  <div>
-                    {/* "—" saat loading supaya tidak shift dari "0" ke number real */}
-                    <h4 className="text-3xl sm:text-4xl font-bold text-primary tabular-nums">{isLoadingAlumni ? '—' : value}</h4>
-                    <p className="text-label-md text-on-surface-variant uppercase tracking-wider font-bold mt-1">{label}</p>
-                  </div>
-                  <Icon className="w-10 h-10 text-primary/20 group-hover:text-primary transition-colors" />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ═════════════════ 7. FOOTER (komponen reusable) ═════════════════ */}
       <SiteFooter />
     </div>
   );

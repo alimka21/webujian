@@ -1,31 +1,35 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { GraduationCap, ArrowLeft, CheckCircle2, AlertTriangle } from 'lucide-react';
-import { Button } from '../components/ui/button';
+import {
+  CheckCircle2, ShieldCheck, Briefcase, GraduationCap, Building2, HelpCircle,
+  Users, BarChart3, Loader2, Send,
+} from 'lucide-react';
 import { Input, Label } from '../components/ui/input';
 import { Select } from '../components/ui/select';
 import api from '../lib/api';
+import { cn } from '../lib/utils';
+import SiteFooter from '../components/SiteFooter';
+import PublicNavbar from '../components/layout/PublicNavbar';
+import PublicPageHeader from '../components/layout/PublicPageHeader';
 
 const STATUS_OPTIONS = [
-  { value: 'KULIAH', label: 'Sedang Kuliah' },
-  { value: 'BEKERJA', label: 'Sedang Bekerja' },
-  { value: 'WIRAUSAHA', label: 'Wirausaha' },
-  { value: 'TIDAK_DIKETAHUI', label: 'Belum mau menyebutkan' },
+  { value: 'KULIAH', label: 'Kuliah', Icon: GraduationCap },
+  { value: 'BEKERJA', label: 'Bekerja', Icon: Briefcase },
+  { value: 'WIRAUSAHA', label: 'Wirausaha', Icon: Building2 },
+  { value: 'TIDAK_DIKETAHUI', label: 'Tidak disebutkan', Icon: HelpCircle },
 ];
 
 const JURUSAN_OPTIONS = ['TKJ', 'TKRO', 'APAT'];
 
 const CURRENT_YEAR = new Date().getFullYear();
 
-function FieldError({ msg }: { msg?: string }) {
+function FieldError({ id, msg }: { id: string; msg?: string }) {
   if (!msg) return null;
-  return <p className="text-xs text-error mt-1 font-medium">{msg}</p>;
+  return <p id={id} className="text-xs text-error mt-1 font-medium">{msg}</p>;
 }
 
 export default function AlumniRegister() {
-  const navigate = useNavigate();
-
   const [nama, setNama] = useState('');
   const [nis, setNis] = useState('');
   const [tahunLulus, setTahunLulus] = useState<string>(String(CURRENT_YEAR));
@@ -39,6 +43,12 @@ export default function AlumniRegister() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
+  useEffect(() => { document.title = 'Daftar Alumni'; }, []);
+
+  const tanpaInstansi = status === 'TIDAK_DIKETAHUI';
+  const labelInstansi = status === 'KULIAH' ? 'Nama Kampus' : status === 'WIRAUSAHA' ? 'Nama Usaha' : 'Nama Perusahaan / Instansi';
+  const labelPosisi = status === 'KULIAH' ? 'Program Studi' : status === 'WIRAUSAHA' ? 'Bidang Usaha' : 'Posisi / Jabatan';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
@@ -51,6 +61,7 @@ export default function AlumniRegister() {
 
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
+      document.getElementById(Object.keys(errs)[0])?.focus();
       return;
     }
     setErrors({});
@@ -68,6 +79,7 @@ export default function AlumniRegister() {
         kontak: kontak.trim() || null,
       });
       setIsSuccess(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       toast.success('Pendaftaran berhasil dikirim');
     } catch (err: any) {
       toast.error(err?.message || 'Gagal mengirim pendaftaran');
@@ -76,180 +88,167 @@ export default function AlumniRegister() {
     }
   };
 
-  if (isSuccess) {
-    return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
-        <div className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm p-8 text-center space-y-4">
-          <div className="mx-auto w-16 h-16 bg-secondary-container/40 text-on-secondary-container rounded-xl flex items-center justify-center">
-            <CheckCircle2 className="w-9 h-9" />
-          </div>
-          <h1 className="text-headline-sm text-on-surface">Terima Kasih!</h1>
-          <p className="text-sm text-on-surface-variant">
-            Data alumni Anda berhasil dikirim. Tim sekolah akan memverifikasi dan menampilkan data
-            Anda di tracer alumni publik.
-          </p>
-          <div className="flex flex-col gap-2 pt-2">
-            <Link to="/">
-              <Button className="w-full">Kembali ke Beranda</Button>
-            </Link>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setNama(''); setNis(''); setTahunLulus(String(CURRENT_YEAR));
-                setJurusan(''); setStatus('KULIAH'); setInstansi('');
-                setPosisi(''); setKontak(''); setIsSuccess(false);
-              }}
-            >
-              Daftar Alumni Lain
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const resetForm = () => {
+    setNama(''); setNis(''); setTahunLulus(String(CURRENT_YEAR));
+    setJurusan(''); setStatus('KULIAH'); setInstansi('');
+    setPosisi(''); setKontak(''); setIsSuccess(false);
+  };
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      {/* Navbar */}
-      <nav className="h-16 bg-surface/95 backdrop-blur-md border-b border-outline-variant sticky top-0 z-40">
-        <div className="max-w-3xl mx-auto px-4 h-full flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center shrink-0">
-              <GraduationCap className="w-5 h-5" />
+      <PublicNavbar />
+
+      <PublicPageHeader
+        eyebrow="Tracer Alumni"
+        title="Daftar Sebagai Alumni"
+        description="Bantu sekolah memetakan jejak lulusan. Data ditampilkan di statistik alumni publik setelah diverifikasi."
+        breadcrumbs={[{ label: 'Beranda', to: '/' }, { label: 'Alumni', to: '/#alumni' }, { label: 'Daftar' }]}
+      />
+
+      <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 -mt-10 pb-16 relative">
+        {isSuccess ? (
+          <div className="max-w-lg mx-auto rounded-[2rem] bg-surface-container-lowest ring-1 ring-outline-variant/70 shadow-xl p-8 md:p-10 text-center">
+            <span className="mx-auto w-16 h-16 rounded-2xl bg-secondary-container text-on-secondary-container flex items-center justify-center mb-5">
+              <CheckCircle2 className="w-9 h-9" />
+            </span>
+            <h2 className="font-display text-2xl font-extrabold text-on-surface">Terima Kasih!</h2>
+            <p className="mt-2 text-on-surface-variant leading-relaxed">
+              Data alumni Anda berhasil dikirim. Tim sekolah akan memverifikasi sebelum data tampil di tracer alumni publik.
+            </p>
+            <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
+              <Link to="/" className="inline-flex items-center justify-center rounded-full bg-primary text-on-primary h-11 px-6 font-semibold hover:bg-primary-container transition-colors">
+                Kembali ke Beranda
+              </Link>
+              <button onClick={resetForm} className="inline-flex items-center justify-center rounded-full ring-1 ring-outline-variant h-11 px-6 font-semibold text-on-surface hover:bg-surface-container-low transition-colors">
+                Daftarkan Alumni Lain
+              </button>
             </div>
-            <span className="font-bold text-xl tracking-tight text-primary hidden sm:block">Beranda</span>
-          </Link>
-          <Button variant="outline" size="sm" onClick={() => navigate('/')}>
-            <ArrowLeft className="w-4 h-4 mr-1.5" /> Kembali
-          </Button>
-        </div>
-      </nav>
+          </div>
+        ) : (
+          <div className="grid lg:grid-cols-[1fr_320px] gap-8 items-start">
+            <form onSubmit={handleSubmit} noValidate className="rounded-[2rem] bg-surface-container-lowest ring-1 ring-outline-variant/70 shadow-xl p-6 md:p-10 space-y-8">
+              {/* Bagian 1 — identitas */}
+              <fieldset className="space-y-5">
+                <legend className="font-display text-lg font-bold text-on-surface mb-1">Data Diri</legend>
+                <div className="grid sm:grid-cols-2 gap-5">
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <Label htmlFor="nama">Nama Lengkap <span className="text-error">*</span></Label>
+                    <Input
+                      id="nama" value={nama} onChange={e => setNama(e.target.value)}
+                      placeholder="Nama lengkap sesuai ijazah"
+                      className={cn('h-11', errors.nama && 'border-error focus-visible:ring-error/20')}
+                      aria-invalid={!!errors.nama} aria-describedby={errors.nama ? 'err-nama' : undefined}
+                      autoComplete="name"
+                    />
+                    <FieldError id="err-nama" msg={errors.nama} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="nis">NIS <span className="text-on-surface-variant font-normal">(opsional)</span></Label>
+                    <Input id="nis" value={nis} onChange={e => setNis(e.target.value)} placeholder="Nomor Induk Siswa" className="h-11" inputMode="numeric" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="tahunLulus">Tahun Lulus <span className="text-error">*</span></Label>
+                    <Input
+                      id="tahunLulus" type="number" min={1950} max={CURRENT_YEAR + 1}
+                      value={tahunLulus} onChange={e => setTahunLulus(e.target.value)}
+                      className={cn('h-11', errors.tahunLulus && 'border-error focus-visible:ring-error/20')}
+                      aria-invalid={!!errors.tahunLulus} aria-describedby={errors.tahunLulus ? 'err-tahun' : undefined}
+                    />
+                    <FieldError id="err-tahun" msg={errors.tahunLulus} />
+                  </div>
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <Label htmlFor="jurusan">Jurusan <span className="text-on-surface-variant font-normal">(opsional)</span></Label>
+                    <Select id="jurusan" value={jurusan} onChange={e => setJurusan(e.target.value)} className="h-11">
+                      <option value="">Pilih jurusan</option>
+                      {JURUSAN_OPTIONS.map(j => <option key={j} value={j}>{j}</option>)}
+                    </Select>
+                  </div>
+                </div>
+              </fieldset>
 
-      {/* Hero */}
-      <header className="bg-primary text-on-primary py-12 md:py-16">
-        <div className="max-w-3xl mx-auto px-4">
-          <p className="text-label-sm uppercase tracking-wider font-bold text-on-primary/70 mb-2">Tracer Alumni</p>
-          <h1 className="text-headline-lg leading-tight">Daftar Sebagai Alumni</h1>
-          <p className="text-on-primary/85 max-w-xl mt-3 text-sm md:text-base leading-relaxed">
-            Isi data Anda di bawah ini. Data akan ditampilkan di halaman statistik alumni publik
-            setelah diverifikasi oleh sekolah.
-          </p>
-        </div>
-      </header>
+              {/* Bagian 2 — aktivitas */}
+              <div className="pt-8 border-t border-outline-variant/70">
+              <fieldset className="space-y-5">
+                <legend className="font-display text-lg font-bold text-on-surface mb-1">Aktivitas Saat Ini <span className="text-error">*</span></legend>
+                <div id="status" tabIndex={-1} role="radiogroup" aria-label="Status saat ini" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {STATUS_OPTIONS.map(({ value, label, Icon }) => {
+                    const active = status === value;
+                    return (
+                      <label
+                        key={value}
+                        className={cn(
+                          'relative flex flex-col items-center gap-2 rounded-2xl p-4 text-center cursor-pointer ring-1 transition-all',
+                          active ? 'ring-2 ring-primary bg-primary/5 text-primary' : 'ring-outline-variant text-on-surface-variant hover:bg-surface-container-low'
+                        )}
+                      >
+                        <input
+                          type="radio" name="status" value={value} checked={active}
+                          onChange={() => {
+                            setStatus(value);
+                            if (value === 'TIDAK_DIKETAHUI') { setInstansi(''); setPosisi(''); }
+                          }}
+                          className="absolute inset-0 opacity-0 cursor-pointer"
+                        />
+                        <Icon className="w-6 h-6" />
+                        <span className="text-sm font-semibold">{label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <FieldError id="err-status" msg={errors.status} />
 
-      <main className="flex-1 max-w-3xl mx-auto w-full px-4 -mt-8 pb-12">
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm p-6 md:p-8">
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div className="sm:col-span-2 space-y-1.5">
-                <Label htmlFor="nama">Nama Lengkap <span className="text-error">*</span></Label>
-                <Input
-                  id="nama" value={nama} onChange={e => setNama(e.target.value)}
-                  placeholder="Nama lengkap sesuai ijazah"
-                  className={errors.nama ? 'border-error' : ''}
-                  autoFocus
-                />
-                <FieldError msg={errors.nama} />
+                {!tanpaInstansi && (
+                  <div className="grid sm:grid-cols-2 gap-5">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="instansi">{labelInstansi}</Label>
+                      <Input id="instansi" value={instansi} onChange={e => setInstansi(e.target.value)} placeholder={status === 'KULIAH' ? 'Contoh: Universitas Negeri' : 'Contoh: PT Maju Jaya'} className="h-11" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="posisi">{labelPosisi}</Label>
+                      <Input id="posisi" value={posisi} onChange={e => setPosisi(e.target.value)} placeholder={status === 'KULIAH' ? 'Contoh: Teknik Informatika' : 'Contoh: Teknisi Jaringan'} className="h-11" />
+                    </div>
+                  </div>
+                )}
+                <div className="space-y-1.5">
+                  <Label htmlFor="kontak">Kontak <span className="text-on-surface-variant font-normal">(opsional — email atau no. HP)</span></Label>
+                  <Input id="kontak" value={kontak} onChange={e => setKontak(e.target.value)} placeholder="Hanya untuk keperluan verifikasi" className="h-11" />
+                </div>
+              </fieldset>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="nis">NIS (opsional)</Label>
-                <Input
-                  id="nis" value={nis} onChange={e => setNis(e.target.value)}
-                  placeholder="Nomor Induk Siswa saat sekolah"
-                />
-              </div>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-primary text-on-primary h-12 font-semibold hover:bg-primary-container disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+              >
+                {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                {isSubmitting ? 'Mengirim...' : 'Kirim Data Alumni'}
+              </button>
+            </form>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="tahunLulus">Tahun Lulus <span className="text-error">*</span></Label>
-                <Input
-                  id="tahunLulus" type="number" min={1950} max={CURRENT_YEAR + 1}
-                  value={tahunLulus} onChange={e => setTahunLulus(e.target.value)}
-                  placeholder={String(CURRENT_YEAR)}
-                  className={errors.tahunLulus ? 'border-error' : ''}
-                />
-                <FieldError msg={errors.tahunLulus} />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="jurusan">Jurusan (opsional)</Label>
-                <Select
-                  id="jurusan" value={jurusan} onChange={e => setJurusan(e.target.value)}
-                >
-                  <option value="">-- Pilih Jurusan --</option>
-                  {JURUSAN_OPTIONS.map(j => <option key={j} value={j}>{j}</option>)}
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="status">Status Saat Ini <span className="text-error">*</span></Label>
-                <Select
-                  id="status" value={status}
-                  onChange={e => {
-                    setStatus(e.target.value);
-                    if (e.target.value === 'TIDAK_DIKETAHUI') {
-                      setInstansi('');
-                      setPosisi('');
-                    }
-                  }}
-                  className={errors.status ? 'border-error' : ''}
-                >
-                  {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </Select>
-                <FieldError msg={errors.status} />
-              </div>
-
-              <div className="sm:col-span-2 space-y-1.5">
-                <Label htmlFor="instansi" className={status === 'TIDAK_DIKETAHUI' ? 'opacity-40' : ''}>
-                  Instansi / Kampus / Perusahaan
-                </Label>
-                <Input
-                  id="instansi" value={instansi} onChange={e => setInstansi(e.target.value)}
-                  placeholder="Nama universitas atau perusahaan"
-                  disabled={status === 'TIDAK_DIKETAHUI'}
-                  className={status === 'TIDAK_DIKETAHUI' ? 'opacity-40 cursor-not-allowed' : ''}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="posisi" className={status === 'TIDAK_DIKETAHUI' ? 'opacity-40' : ''}>
-                  Posisi / Jurusan Kuliah
-                </Label>
-                <Input
-                  id="posisi" value={posisi} onChange={e => setPosisi(e.target.value)}
-                  placeholder="Contoh: Mahasiswa Teknik Informatika"
-                  disabled={status === 'TIDAK_DIKETAHUI'}
-                  className={status === 'TIDAK_DIKETAHUI' ? 'opacity-40 cursor-not-allowed' : ''}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="kontak">Kontak (opsional)</Label>
-                <Input
-                  id="kontak" value={kontak} onChange={e => setKontak(e.target.value)}
-                  placeholder="Email atau no. HP"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2 text-xs text-on-surface-variant bg-tertiary-fixed/40 border border-tertiary-fixed rounded-lg p-3">
-              <AlertTriangle className="w-4 h-4 text-on-tertiary-fixed shrink-0 mt-0.5" />
-              <p>
-                Pastikan data benar. Data yang sudah terkirim akan dimoderasi sekolah sebelum
-                tampil di tracer alumni publik. Kontak hanya untuk keperluan verifikasi.
-              </p>
-            </div>
-
-            <Button type="submit" disabled={isSubmitting} size="lg" className="w-full text-white">
-              {isSubmitting ? 'Mengirim...' : 'Kirim Data Alumni'}
-            </Button>
-          </form>
-        </div>
+            {/* Info samping */}
+            <aside className="space-y-4 lg:sticky lg:top-24">
+              {[
+                { Icon: BarChart3, title: 'Statistik publik', desc: 'Data Anda membantu menampilkan sebaran karir & studi lulusan.' },
+                { Icon: ShieldCheck, title: 'Diverifikasi sekolah', desc: 'Setiap pendaftaran dimoderasi sebelum tampil di halaman publik.' },
+                { Icon: Users, title: 'Kontak tetap privat', desc: 'Email / nomor HP hanya dipakai sekolah untuk verifikasi.' },
+              ].map(({ Icon, title, desc }) => (
+                <div key={title} className="flex gap-4 rounded-2xl bg-surface-container-lowest ring-1 ring-outline-variant/70 p-5">
+                  <span className="w-10 h-10 rounded-xl bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center shrink-0">
+                    <Icon className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <p className="font-semibold text-on-surface">{title}</p>
+                    <p className="text-sm text-on-surface-variant mt-0.5 leading-relaxed">{desc}</p>
+                  </div>
+                </div>
+              ))}
+            </aside>
+          </div>
+        )}
       </main>
 
-      <footer className="bg-inverse-surface text-inverse-on-surface/70 py-5 text-center text-xs">
-        &copy; {new Date().getFullYear()} Tracer Alumni Sekolah
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

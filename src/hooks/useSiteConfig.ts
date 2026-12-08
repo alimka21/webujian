@@ -66,6 +66,14 @@ export async function getSiteConfig(): Promise<SiteConfig> {
 }
 
 /**
+ * true setelah fetch config selesai (berhasil maupun gagal).
+ * Dipakai halaman publik untuk berhenti menampilkan placeholder loading.
+ */
+export function isSiteConfigLoaded(): boolean {
+  return cached !== null;
+}
+
+/**
  * Clear cache. Dipanggil setelah admin save SiteSettings supaya
  * komponen lain dapat data fresh tanpa reload page.
  */

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 @import "tailwindcss";
 
 /* ============================================================
@@ -25,6 +25,8 @@
 @theme {
   /* — Font — */
   --font-sans: "Inter", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
+  /* Font judul untuk halaman publik (landing, berita, login) */
+  --font-display: "Plus Jakarta Sans", "Inter", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
 
   /* — Colors (Material 3-ish, ramah ujian) — */
   --color-primary: #00236f;
@@ -106,4 +108,26 @@
   body {
     @apply font-sans antialiased bg-background text-on-background;
   }
+}
+
+/* ============================================================
+   Utilitas halaman publik
+   ============================================================ */
+@layer utilities {
+  /* Pola grid halus untuk latar hero gelap */
+  .bg-grid-light {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  /* Pola titik halus untuk latar terang */
+  .bg-dots {
+    background-image: radial-gradient(rgb(0 35 111 / 0.08) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+}
+
+html {
+  scroll-padding-top: 5rem; /* agar section tidak tertutup navbar sticky */
 }

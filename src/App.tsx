@@ -1,6 +1,7 @@
 import React, { useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
+import { MotionConfig } from 'motion/react';
 import { useAuthStore } from './store/authStore';
 import ProtectedRoute from './components/ProtectedRoute';
 import { getSiteConfig } from './hooks/useSiteConfig';
@@ -76,6 +77,8 @@ export default function App() {
   }, []);
 
   return (
+    // reducedMotion="user": animasi geser dimatikan bila OS pengguna minta kurangi gerakan.
+    <MotionConfig reducedMotion="user">
     <Router>
       <Suspense fallback={<RouteFallback />}>
         <Routes>
@@ -222,5 +225,6 @@ export default function App() {
       </Suspense>
       <Toaster position="top-right" richColors />
     </Router>
+    </MotionConfig>
   );
 }
