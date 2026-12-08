@@ -1408,123 +1408,348 @@ router.get('/presensi', async (req, res, next) => {
   } catch(error) { next(error); }
 });
 
+// ─── Periode rekap (bulanan / semester) ─────────────────────────────
+// Semester mengikuti kalender akademik Indonesia:
+//   Ganjil (semester=1) = Juli–Desember tahun pertama tahun ajaran
+//   Genap  (semester=2) = Januari–Juni tahun kedua tahun ajaran
+// Contoh: tahunAjaran "2025/2026", semester 2 → 1 Jan 2026 s.d. 30 Jun 2026.
+interface Periode { start: Date; end: Date; label: string; fileLabel: string }
+
+function resolvePeriode(query: any): Periode | { error: string } {
+  const { periode, bulan, tahun, semester, tahunAjaran } = query;
+  if (periode === 'semester') {
+    const sem = Number(semester);
+    const m = /^(\d{4})\s*\/\s*(\d{4})$/.exec(String(tahunAjaran || ''));
+    if (!m || (sem !== 1 && sem !== 2)) {
+      return { error: 'semester (1/2) dan tahunAjaran (format 2025/2026) wajib diisi' };
+    }
+    const y1 = Number(m[1]);
+    const y2 = Number(m[2]);
+    const start = sem === 1 ? new Date(Date.UTC(y1, 6, 1)) : new Date(Date.UTC(y2, 0, 1));
+    const end = sem === 1 ? new Date(Date.UTC(y1 + 1, 0, 1)) : new Date(Date.UTC(y2, 6, 1));
+    const namaSem = sem === 1 ? 'Ganjil' : 'Genap';
+    return {
+      start,
+      end,
+      label: `Semester ${namaSem} ${y1}/${y2}`,
+      fileLabel: `Semester_${namaSem}_${y1}-${y2}`,
+    };
+  }
+  if (!bulan || !tahun) return { error: 'bulan dan tahun wajib diisi' };
+  const b = Number(bulan);
+  const t = Number(tahun);
+  const namaBulan = new Date(Date.UTC(t, b - 1, 1)).toLocaleString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return {
+    start: new Date(Date.UTC(t, b - 1, 1)),
+    end: new Date(Date.UTC(t, b, 1)),
+    label: namaBulan,
+    fileLabel: namaBulan.replace(/\s+/g, '_'),
+  };
+}
+
+// Agregasi presensi satu kelas dalam satu periode. Semua siswa kelas ikut
+// ditampilkan (yang belum punya catatan presensi bernilai 0).
+async function buildRekapPresensi(req: any, kelasId: string, periode: Periode) {
+  const scope = await resolveScope(req);
+  if (!scope.isAdmin && !scope.guruId) return null;
+
+  // Wali kelas & admin: semua presensi kelas. Guru biasa: hanya miliknya.
+  const isWaliOrAdmin = scope.isAdmin || scope.waliKelasIds.includes(kelasId);
+  const where = isWaliOrAdmin
+    ? { kelasId, tanggal: { gte: periode.start, lt: periode.end } }
+    : { kelasId, guruId: scope.guruId!, tanggal: { gte: periode.start, lt: periode.end } };
+
+  const [records, siswaKelas, kelas] = await Promise.all([
+    prisma.presensi.findMany({ where, select: { siswaId: true, status: true, tanggal: true } }),
+    prisma.siswa.findMany({ where: { kelasId }, select: { id: true, nama: true, nis: true } }),
+    prisma.kelas.findUnique({ where: { id: kelasId }, select: { nama: true } }),
+  ]);
+
+  type Row = { siswaId: string; nama: string; nis: string; hadir: number; izin: number; sakit: number; alpha: number; bolos: number };
+  const map = new Map<string, Row>();
+  for (const s of siswaKelas) {
+    map.set(s.id, { siswaId: s.id, nama: s.nama, nis: s.nis, hadir: 0, izin: 0, sakit: 0, alpha: 0, bolos: 0 });
+  }
+  const hariEfektif = new Set<string>();
+  for (const r of records) {
+    const e = map.get(r.siswaId);
+    if (!e) continue; // siswa sudah pindah kelas
+    hariEfektif.add(r.tanggal.toISOString().slice(0, 10));
+    if (r.status === 'HADIR') e.hadir++;
+    else if (r.status === 'IZIN') e.izin++;
+    else if (r.status === 'SAKIT') e.sakit++;
+    else if (r.status === 'ALPHA') e.alpha++;
+    else if (r.status === 'BOLOS') e.bolos++;
+  }
+
+  const rows = Array.from(map.values()).map(s => {
+    const total = s.hadir + s.izin + s.sakit + s.alpha + s.bolos;
+    const persentase = total > 0 ? Math.round((s.hadir / total) * 100) : 0;
+    return { ...s, total, persentase };
+  }).sort((a, b) => a.nama.localeCompare(b.nama));
+
+  return { rows, kelasNama: kelas?.nama || '', hariEfektif: hariEfektif.size, adaData: records.length > 0 };
+}
+
 router.get('/presensi/rekap', async (req, res, next) => {
   try {
-    const { kelasId, bulan, tahun } = req.query;
-    if (!kelasId || !bulan || !tahun) return res.status(400).json({ error: 'kelasId, bulan, tahun wajib' });
+    const { kelasId } = req.query;
+    if (!kelasId) return res.status(400).json({ error: 'kelasId wajib diisi' });
+    const periode = resolvePeriode(req.query);
+    if ('error' in periode) return res.status(400).json({ error: periode.error });
 
-    const scope = await resolveScope(req);
-    if (!scope.isAdmin && !scope.guruId) return res.json([]);
-
-    const startObj = new Date(Date.UTC(Number(tahun), Number(bulan) - 1, 1));
-    const endObj = new Date(Date.UTC(Number(tahun), Number(bulan), 1));
-
-    const isWaliOrAdmin = scope.isAdmin || scope.waliKelasIds.includes(String(kelasId));
-    const whereBase = isWaliOrAdmin
-      ? { kelasId: String(kelasId), tanggal: { gte: startObj, lt: endObj } }
-      : { kelasId: String(kelasId), guruId: scope.guruId!, tanggal: { gte: startObj, lt: endObj } };
-
-    const records = await prisma.presensi.findMany({
-      where: whereBase,
-      include: { siswa: { select: { id: true, nama: true, nis: true } } }
-    });
-
-    // Agregasi per siswa
-    const map = new Map<string, { siswaId: string; nama: string; nis: string; hadir: number; izin: number; sakit: number; alpha: number; bolos: number }>();
-    for (const r of records) {
-      if (!map.has(r.siswaId)) {
-        map.set(r.siswaId, { siswaId: r.siswaId, nama: r.siswa.nama, nis: r.siswa.nis, hadir: 0, izin: 0, sakit: 0, alpha: 0, bolos: 0 });
-      }
-      const entry = map.get(r.siswaId)!;
-      if (r.status === 'HADIR') entry.hadir++;
-      else if (r.status === 'IZIN') entry.izin++;
-      else if (r.status === 'SAKIT') entry.sakit++;
-      else if (r.status === 'ALPHA') entry.alpha++;
-      else if (r.status === 'BOLOS') entry.bolos++;
-    }
-
-    const result = Array.from(map.values()).map(s => {
-      const total = s.hadir + s.izin + s.sakit + s.alpha + s.bolos;
-      const persentase = total > 0 ? Math.round((s.hadir / total) * 100) : 0;
-      return { ...s, total, persentase };
-    }).sort((a, b) => a.nama.localeCompare(b.nama));
-
-    res.json(result);
+    const data = await buildRekapPresensi(req, String(kelasId), periode);
+    // Kompatibel dengan klien lama: tanpa data presensi → array kosong.
+    if (!data || !data.adaData) return res.json([]);
+    res.json(data.rows);
   } catch(error) { next(error); }
 });
 
 router.get('/presensi/export', async (req, res, next) => {
   try {
-    const { kelasId, bulan, tahun } = req.query;
-    if (!kelasId || !bulan || !tahun) return res.status(400).json({ error: 'kelasId, bulan, tahun wajib' });
+    const { kelasId } = req.query;
+    if (!kelasId) return res.status(400).json({ error: 'kelasId wajib diisi' });
+    const periode = resolvePeriode(req.query);
+    if ('error' in periode) return res.status(400).json({ error: periode.error });
 
-    const scope = await resolveScope(req);
-    if (!scope.isAdmin && !scope.guruId) return res.status(403).json({ error: 'Hanya guru yang bisa export presensi' });
-
-    const startObj = new Date(Date.UTC(Number(tahun), Number(bulan) - 1, 1));
-    const endObj = new Date(Date.UTC(Number(tahun), Number(bulan), 1));
-
-    const isWaliOrAdmin = scope.isAdmin || scope.waliKelasIds.includes(String(kelasId));
-    const where = isWaliOrAdmin
-      ? { kelasId: String(kelasId), tanggal: { gte: startObj, lt: endObj } }
-      : { kelasId: String(kelasId), guruId: scope.guruId!, tanggal: { gte: startObj, lt: endObj } };
-
-    const [records, kelas] = await Promise.all([
-      prisma.presensi.findMany({
-        where,
-        include: { siswa: { select: { id: true, nama: true, nis: true } } }
-      }),
-      prisma.kelas.findUnique({ where: { id: String(kelasId) }, select: { nama: true } })
-    ]);
-
-    // Agregasi
-    const map = new Map<string, { nama: string; nis: string; hadir: number; izin: number; sakit: number; alpha: number; bolos: number }>();
-    for (const r of records) {
-      if (!map.has(r.siswaId)) map.set(r.siswaId, { nama: r.siswa.nama, nis: r.siswa.nis, hadir: 0, izin: 0, sakit: 0, alpha: 0, bolos: 0 });
-      const e = map.get(r.siswaId)!;
-      if (r.status === 'HADIR') e.hadir++;
-      else if (r.status === 'IZIN') e.izin++;
-      else if (r.status === 'SAKIT') e.sakit++;
-      else if (r.status === 'ALPHA') e.alpha++;
-      else if (r.status === 'BOLOS') e.bolos++;
-    }
-
-    const namaBulan = new Date(Number(tahun), Number(bulan) - 1).toLocaleString('id-ID', { month: 'long', year: 'numeric' });
+    const data = await buildRekapPresensi(req, String(kelasId), periode);
+    if (!data) return res.status(403).json({ error: 'Hanya guru yang bisa export presensi' });
 
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Rekap Presensi');
+    sheet.columns = [
+      { width: 5 }, { width: 14 }, { width: 30 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 13 }
+    ];
 
-    sheet.mergeCells('A1:H1');
-    sheet.getCell('A1').value = `Rekap Presensi - ${kelas?.nama || ''} - ${namaBulan}`;
+    sheet.mergeCells('A1:J1');
+    sheet.getCell('A1').value = `Rekap Presensi - ${data.kelasNama}`;
     sheet.getCell('A1').font = { bold: true, size: 13 };
     sheet.getCell('A1').alignment = { horizontal: 'center' };
+    sheet.mergeCells('A2:J2');
+    sheet.getCell('A2').value = `${periode.label} · ${data.hariEfektif} hari tercatat`;
+    sheet.getCell('A2').alignment = { horizontal: 'center' };
 
     sheet.addRow([]);
     const headerRow = sheet.addRow(['No', 'NIS', 'Nama Siswa', 'Hadir', 'Izin', 'Sakit', 'Alpha', 'Bolos', 'Total', '% Kehadiran']);
-    headerRow.font = { bold: true };
     headerRow.eachCell(cell => {
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4ED8' } };
       cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
       cell.alignment = { horizontal: 'center' };
     });
-    sheet.columns = [
-      { width: 5 }, { width: 14 }, { width: 28 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 13 }
-    ];
 
     let no = 1;
-    for (const s of Array.from(map.values()).sort((a, b) => a.nama.localeCompare(b.nama))) {
-      const total = s.hadir + s.izin + s.sakit + s.alpha + s.bolos;
-      const pct = total > 0 ? Math.round((s.hadir / total) * 100) : 0;
-      const row = sheet.addRow([no++, s.nis, s.nama, s.hadir, s.izin, s.sakit, s.alpha, s.bolos, total, `${pct}%`]);
-      row.getCell(10).font = { color: { argb: pct >= 90 ? 'FF16A34A' : pct >= 75 ? 'FFCA8A04' : 'FFDC2626' }, bold: true };
+    for (const s of data.rows) {
+      const row = sheet.addRow([no++, s.nis, s.nama, s.hadir, s.izin, s.sakit, s.alpha, s.bolos, s.total, s.total > 0 ? `${s.persentase}%` : '-']);
+      if (s.total > 0) {
+        const pct = s.persentase;
+        row.getCell(10).font = { color: { argb: pct >= 90 ? 'FF16A34A' : pct >= 75 ? 'FFCA8A04' : 'FFDC2626' }, bold: true };
+      }
     }
 
     const buf = await workbook.xlsx.writeBuffer();
-    const filename = `Presensi_${kelas?.nama || kelasId}_${namaBulan.replace(' ', '_')}.xlsx`;
+    const filename = `Presensi_${(data.kelasNama || String(kelasId)).replace(/\s+/g, '_')}_${periode.fileLabel}.xlsx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(buf);
   } catch(error) { next(error); }
+});
+
+// ─── Rekap Nilai per Semester ───────────────────────────────────────
+// Matriks siswa × ujian untuk satu kelas (opsional: satu mapel) dalam
+// satu semester. Nilai diambil dari SesiUjian.nilaiAkhir yang sudah selesai.
+
+// Ujian disimpan dalam UTC, sedangkan batas semester dihitung per tanggal WIT (UTC+9).
+const WIT_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+const TIPE_UJIAN_LABEL: Record<string, string> = {
+  LATIHAN: 'Latihan',
+  ULANGAN_HARIAN: 'UH',
+  UTS: 'UTS',
+  UAS: 'UAS',
+};
+
+type RekapNilaiResult =
+  | { status: number; error: string }
+  | {
+      kelas: { id: string; nama: string };
+      periode: { label: string; fileLabel: string };
+      mapel: string | null;
+      mapelTersedia: string[];
+      ujian: { id: string; judul: string; mataPelajaran: string; tipeUjian: string | null; tanggalMulai: Date | null }[];
+      siswa: { id: string; nis: string; nama: string; nilai: Record<string, number | null>; rataRata: number | null; jumlahDiikuti: number }[];
+      ringkasan: { rataKelas: number | null; tertinggi: number | null; terendah: number | null; jumlahUjian: number; jumlahSiswa: number };
+    };
+
+async function buildRekapNilaiSemester(req: any): Promise<RekapNilaiResult> {
+  const { kelasId, mapel } = req.query;
+  if (!kelasId) return { status: 400, error: 'kelasId wajib diisi' };
+  const periode = resolvePeriode({ ...req.query, periode: 'semester' });
+  if ('error' in periode) return { status: 400, error: periode.error };
+
+  const kId = String(kelasId);
+  const scope = await resolveScope(req);
+  if (!scope.isAdmin) {
+    if (!scope.guruId) return { status: 403, error: 'Hanya guru yang bisa melihat rekap nilai' };
+    if (!scope.teachingKelasIds.includes(kId)) {
+      return { status: 403, error: 'Anda tidak terdaftar sebagai pengajar di kelas ini' };
+    }
+  }
+
+  const kelas = await prisma.kelas.findUnique({ where: { id: kId }, select: { id: true, nama: true } });
+  if (!kelas) return { status: 404, error: 'Kelas tidak ditemukan' };
+
+  // Admin & wali kelas: semua ujian di kelas ini. Guru biasa: hanya ujian miliknya.
+  const lihatSemua = scope.isAdmin || scope.waliKelasIds.includes(kId);
+  const baseWhere: any = {
+    kelas: { some: { kelasId: kId } },
+    tanggalMulai: {
+      gte: new Date(periode.start.getTime() - WIT_OFFSET_MS),
+      lt: new Date(periode.end.getTime() - WIT_OFFSET_MS),
+    },
+    ...(lihatSemua ? {} : { guruId: scope.guruId! }),
+  };
+
+  const semuaUjian = await prisma.ujian.findMany({
+    where: baseWhere,
+    select: { id: true, judul: true, mataPelajaran: true, tipeUjian: true, tanggalMulai: true },
+    orderBy: [{ tanggalMulai: 'asc' }, { createdAt: 'asc' }],
+  });
+  const mapelTersedia = [...new Set(semuaUjian.map(u => u.mataPelajaran))].sort((a, b) => a.localeCompare(b));
+  const mapelFilter = mapel ? String(mapel) : null;
+  const ujian = mapelFilter ? semuaUjian.filter(u => u.mataPelajaran === mapelFilter) : semuaUjian;
+
+  const siswaKelas = await prisma.siswa.findMany({
+    where: { kelasId: kId },
+    select: { id: true, nis: true, nama: true },
+    orderBy: { nama: 'asc' },
+  });
+
+  const sesi = ujian.length === 0 || siswaKelas.length === 0 ? [] : await prisma.sesiUjian.findMany({
+    where: {
+      ujianId: { in: ujian.map(u => u.id) },
+      siswaId: { in: siswaKelas.map(s => s.id) },
+      status: { in: ['SELESAI', 'AUTO_SUBMIT'] },
+    },
+    select: { ujianId: true, siswaId: true, nilaiAkhir: true },
+  });
+  const nilaiMap = new Map<string, number | null>();
+  for (const s of sesi) nilaiMap.set(`${s.siswaId}:${s.ujianId}`, s.nilaiAkhir);
+
+  const bulat = (n: number) => Math.round(n * 100) / 100;
+  const semuaNilai: number[] = [];
+  const siswa = siswaKelas.map(s => {
+    const nilai: Record<string, number | null> = {};
+    const terisi: number[] = [];
+    for (const u of ujian) {
+      const v = nilaiMap.get(`${s.id}:${u.id}`);
+      nilai[u.id] = v ?? null;
+      if (typeof v === 'number') { terisi.push(v); semuaNilai.push(v); }
+    }
+    const rataRata = terisi.length > 0 ? bulat(terisi.reduce((a, b) => a + b, 0) / terisi.length) : null;
+    return { ...s, nilai, rataRata, jumlahDiikuti: terisi.length };
+  });
+
+  const rataSiswa = siswa.map(s => s.rataRata).filter((v): v is number => v !== null);
+  return {
+    kelas,
+    periode: { label: periode.label, fileLabel: periode.fileLabel },
+    mapel: mapelFilter,
+    mapelTersedia,
+    ujian,
+    siswa,
+    ringkasan: {
+      rataKelas: rataSiswa.length > 0 ? bulat(rataSiswa.reduce((a, b) => a + b, 0) / rataSiswa.length) : null,
+      tertinggi: semuaNilai.length > 0 ? Math.max(...semuaNilai) : null,
+      terendah: semuaNilai.length > 0 ? Math.min(...semuaNilai) : null,
+      jumlahUjian: ujian.length,
+      jumlahSiswa: siswa.length,
+    },
+  };
+}
+
+router.get('/nilai/semester', async (req, res, next) => {
+  try {
+    const result = await buildRekapNilaiSemester(req);
+    if ('error' in result) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  } catch (error) { next(error); }
+});
+
+router.get('/nilai/semester/export', async (req, res, next) => {
+  try {
+    const result = await buildRekapNilaiSemester(req);
+    if ('error' in result) return res.status(result.status).json({ error: result.error });
+
+    const { kelas, periode, mapel, ujian, siswa, ringkasan } = result;
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Rekap Nilai');
+    const totalKolom = 3 + ujian.length + 1;
+    const lastCol = sheet.getColumn(totalKolom).letter;
+
+    sheet.mergeCells(`A1:${lastCol}1`);
+    sheet.getCell('A1').value = `Rekap Nilai - ${kelas.nama}`;
+    sheet.getCell('A1').font = { bold: true, size: 13 };
+    sheet.getCell('A1').alignment = { horizontal: 'center' };
+    sheet.mergeCells(`A2:${lastCol}2`);
+    sheet.getCell('A2').value = `${periode.label} · Mata Pelajaran: ${mapel || 'Semua'}`;
+    sheet.getCell('A2').alignment = { horizontal: 'center' };
+    sheet.addRow([]);
+
+    const fmtTgl = (d: Date | null) => d
+      ? new Date(d.getTime() + WIT_OFFSET_MS).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', timeZone: 'UTC' })
+      : '-';
+    const header = sheet.addRow([
+      'No', 'NIS', 'Nama Siswa',
+      ...ujian.map(u => {
+        const tipe = TIPE_UJIAN_LABEL[u.tipeUjian || ''] || u.tipeUjian || '';
+        const mapelInfo = mapel ? '' : `${u.mataPelajaran}\n`;
+        return `${mapelInfo}${u.judul}\n(${tipe ? `${tipe}, ` : ''}${fmtTgl(u.tanggalMulai)})`;
+      }),
+      'Rata-rata',
+    ]);
+    header.height = mapel ? 42 : 58;
+    header.eachCell(cell => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4ED8' } };
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    });
+
+    sheet.getColumn(1).width = 5;
+    sheet.getColumn(2).width = 14;
+    sheet.getColumn(3).width = 30;
+    for (let i = 0; i < ujian.length; i++) sheet.getColumn(4 + i).width = 16;
+    sheet.getColumn(totalKolom).width = 12;
+
+    const warnaNilai = (v: number) => (v >= 75 ? 'FF16A34A' : v >= 60 ? 'FFCA8A04' : 'FFDC2626');
+    siswa.forEach((s, idx) => {
+      const row = sheet.addRow([
+        idx + 1, s.nis, s.nama,
+        ...ujian.map(u => s.nilai[u.id] ?? '-'),
+        s.rataRata ?? '-',
+      ]);
+      for (let c = 4; c <= totalKolom; c++) {
+        const cell = row.getCell(c);
+        cell.alignment = { horizontal: 'center' };
+        if (typeof cell.value === 'number') cell.font = { color: { argb: warnaNilai(cell.value) }, bold: c === totalKolom };
+      }
+    });
+
+    sheet.addRow([]);
+    const ring = (label: string, v: number | null) => {
+      const r = sheet.addRow(['', '', label, v ?? '-']);
+      r.getCell(3).font = { bold: true };
+    };
+    ring('Rata-rata kelas', ringkasan.rataKelas);
+    ring('Nilai tertinggi', ringkasan.tertinggi);
+    ring('Nilai terendah', ringkasan.terendah);
+
+    const buf = await workbook.xlsx.writeBuffer();
+    const safe = (t: string) => t.replace(/[^\w-]+/g, '_');
+    const filename = `Nilai_${safe(kelas.nama)}_${mapel ? `${safe(mapel)}_` : ''}${periode.fileLabel}.xlsx`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buf);
+  } catch (error) { next(error); }
 });
 
 export default router;

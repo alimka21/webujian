@@ -89,6 +89,64 @@ async function request<T = any>(
   return data;
 }
 
+/**
+ * Unduh file (Excel/PDF) dari endpoint API yang butuh token.
+ * Nama file diambil dari header Content-Disposition; fallback ke `fallbackName`.
+ */
+async function download(url: string, fallbackName: string, timeoutMs: number = 60_000): Promise<void> {
+  let token: string | null = null;
+  if (typeof window !== "undefined") {
+    token = localStorage.getItem("token");
+    if (!token) {
+      try {
+        token = JSON.parse(localStorage.getItem("auth-storage") || "null")?.state?.token ?? null;
+      } catch(e) {}
+    }
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${url}`, {
+      headers: {
+        "X-Requested-With": "XMLHttpRequest",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      credentials: "include",
+      signal: controller.signal,
+    });
+  } catch (err: any) {
+    if (err?.name === 'AbortError') throw new ApiError('Unduhan timeout — koneksi lambat. Coba lagi.', 408);
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  if (!res.ok) {
+    let message = `Gagal mengunduh file (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data?.error) message = data.error;
+    } catch(e) {}
+    throw new ApiError(message, res.status);
+  }
+
+  const disposition = res.headers.get("content-disposition") || "";
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+  const filename = match ? decodeURIComponent(match[1]) : fallbackName;
+
+  const blob = await res.blob();
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(href);
+}
+
 export const api = {
   get:    <T = any>(url: string, timeoutMs?: number) =>
     request<T>(url, { method: "GET" }, timeoutMs),
@@ -100,6 +158,7 @@ export const api = {
     request<T>(url, { method: "PATCH", body: body ? JSON.stringify(body) : undefined }, timeoutMs),
   delete: <T = any>(url: string, timeoutMs?: number) =>
     request<T>(url, { method: "DELETE" }, timeoutMs),
+  download,
 };
 
 export default api;

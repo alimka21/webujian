@@ -57,3 +57,21 @@ export function utcToWitInput(date: Date | string): string {
   const witMs = new Date(date).getTime() + WIT_OFFSET_MINUTES * 60000;
   return new Date(witMs).toISOString().slice(0, 16);
 }
+
+// ─── Semester akademik ───────────────────────────────────────────────
+// Ganjil (1) = Juli–Desember, Genap (2) = Januari–Juni.
+
+/** Semester & tahun ajaran yang sedang berjalan, mis. { semester: 1, tahunAjaran: "2025/2026" }. */
+export function getSemesterSekarang(now: Date = new Date()): { semester: 1 | 2; tahunAjaran: string } {
+  const bulan = now.getMonth() + 1;
+  const tahun = now.getFullYear();
+  return bulan >= 7
+    ? { semester: 1, tahunAjaran: `${tahun}/${tahun + 1}` }
+    : { semester: 2, tahunAjaran: `${tahun - 1}/${tahun}` };
+}
+
+/** Daftar tahun ajaran terbaru → lama, mulai dari tahun ajaran berjalan. */
+export function daftarTahunAjaran(jumlah = 4, now: Date = new Date()): string[] {
+  const awal = Number(getSemesterSekarang(now).tahunAjaran.slice(0, 4));
+  return Array.from({ length: jumlah }, (_, i) => `${awal - i}/${awal - i + 1}`);
+}

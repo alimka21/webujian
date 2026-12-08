@@ -255,6 +255,8 @@ app.use(cors({
     callback(null, false);
   },
   credentials: true,
+  // Agar frontend (beda domain di production) bisa membaca nama file export.
+  exposedHeaders: ['Content-Disposition'],
 }));
 
 app.use(express.json({ limit: "10mb" }));

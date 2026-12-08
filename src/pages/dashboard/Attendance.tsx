@@ -7,7 +7,7 @@ import { Input, Label } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
 import { Calendar as CalendarIcon, CheckSquare, Save, Download, BarChart2, ChevronUp, ChevronDown } from 'lucide-react';
 import api from '../../lib/api';
-import { formatDate, utcToWitInput } from '../../lib/utils';
+import { formatDate, utcToWitInput, getSemesterSekarang, daftarTahunAjaran } from '../../lib/utils';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { useAuthStore } from '../../store/authStore';
 
@@ -25,7 +25,11 @@ export default function Attendance() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasExistingPresensi, setHasExistingPresensi] = useState(false);
 
-  // Tab Rekap State
+  // Tab Rekap State — periode bulanan atau per semester
+  const semesterAwal = getSemesterSekarang();
+  const [rekapPeriode, setRekapPeriode] = useState<'BULAN' | 'SEMESTER'>('SEMESTER');
+  const [rekapSemester, setRekapSemester] = useState<1 | 2>(semesterAwal.semester);
+  const [rekapTahunAjaran, setRekapTahunAjaran] = useState(semesterAwal.tahunAjaran);
   const [rekapBulan, setRekapBulan] = useState(new Date().getMonth() + 1);
   const [rekapTahun, setRekapTahun] = useState(new Date().getFullYear());
   const [rekapData, setRekapData] = useState<any[]>([]);
@@ -56,7 +60,15 @@ export default function Attendance() {
     } else if (activeTab === 'REKAP' && selectedKelas) {
       fetchRekap();
     }
-  }, [selectedKelas, tanggalPilih, activeTab, rekapBulan, rekapTahun]);
+  }, [selectedKelas, tanggalPilih, activeTab, rekapBulan, rekapTahun, rekapPeriode, rekapSemester, rekapTahunAjaran]);
+
+  // Query string periode yang dipakai bersama oleh rekap & export.
+  const periodeQuery = rekapPeriode === 'SEMESTER'
+    ? `periode=semester&semester=${rekapSemester}&tahunAjaran=${encodeURIComponent(rekapTahunAjaran)}`
+    : `bulan=${rekapBulan}&tahun=${rekapTahun}`;
+  const periodeLabel = rekapPeriode === 'SEMESTER'
+    ? `Semester ${rekapSemester === 1 ? 'Ganjil' : 'Genap'} ${rekapTahunAjaran}`
+    : new Date(rekapTahun, rekapBulan - 1).toLocaleString('id-ID', { month: 'long', year: 'numeric' });
 
   const fetchSiswaUntukPresensi = async () => {
     try {
@@ -101,7 +113,7 @@ export default function Attendance() {
   const fetchRekap = async () => {
     try {
       setIsLoadingRekap(true);
-      const res = await api.get(`/api/guru/presensi/rekap?kelasId=${selectedKelas}&bulan=${rekapBulan}&tahun=${rekapTahun}`);
+      const res = await api.get(`/api/guru/presensi/rekap?kelasId=${selectedKelas}&${periodeQuery}`);
       setRekapData(res);
     } catch (error: any) {
       toast.error(error?.message || 'Gagal memuat rekap presensi');
@@ -140,25 +152,10 @@ export default function Attendance() {
   const handleExport = async () => {
     try {
       setIsExporting(true);
-      let token = localStorage.getItem('token');
-      if (!token) {
-        try {
-          const raw = localStorage.getItem('auth-storage');
-          if (raw) token = JSON.parse(raw)?.state?.token;
-        } catch { /* ignore */ }
-      }
-      const url = `/api/guru/presensi/export?kelasId=${selectedKelas}&bulan=${rekapBulan}&tahun=${rekapTahun}`;
-      const resp = await fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      if (!resp.ok) throw new Error('Gagal mengunduh file');
-      const blob = await resp.blob();
-      const href = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = href;
-      a.download = `Presensi_${rekapBulan}_${rekapTahun}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(href);
+      await api.download(
+        `/api/guru/presensi/export?kelasId=${selectedKelas}&${periodeQuery}`,
+        `Presensi_${periodeLabel.replace(/\s+/g, '_')}.xlsx`
+      );
       toast.success('File Excel berhasil diunduh');
     } catch (err: any) {
       toast.error(err.message || 'Gagal mengunduh file');
@@ -220,7 +217,7 @@ export default function Attendance() {
             className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${activeTab === 'REKAP' ? 'bg-white text-on-surface shadow-sm' : 'text-on-surface-variant hover:text-on-surface'}`}
             onClick={() => setActiveTab('REKAP')}
           >
-            Rekap Bulanan
+            Rekap
           </button>
         </div>
       </div>
@@ -245,7 +242,28 @@ export default function Attendance() {
                   onChange={e => setTanggalPilih(e.target.value)}
                 />
               ) : (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Select
+                    value={rekapPeriode}
+                    onChange={e => setRekapPeriode(e.target.value as 'BULAN' | 'SEMESTER')}
+                    className="w-full sm:w-36"
+                    aria-label="Jenis periode rekap"
+                  >
+                    <option value="SEMESTER">Per Semester</option>
+                    <option value="BULAN">Per Bulan</option>
+                  </Select>
+                  {rekapPeriode === 'SEMESTER' ? (
+                    <>
+                      <Select value={rekapSemester} onChange={e => setRekapSemester(Number(e.target.value) as 1 | 2)} className="w-full sm:w-44" aria-label="Semester">
+                        <option value={1}>Ganjil (Jul–Des)</option>
+                        <option value={2}>Genap (Jan–Jun)</option>
+                      </Select>
+                      <Select value={rekapTahunAjaran} onChange={e => setRekapTahunAjaran(e.target.value)} className="w-full sm:w-32" aria-label="Tahun ajaran">
+                        {daftarTahunAjaran().map(ta => <option key={ta} value={ta}>{ta}</option>)}
+                      </Select>
+                    </>
+                  ) : (
+                  <>
                   <Select value={rekapBulan} onChange={e => setRekapBulan(Number(e.target.value))} className="w-full sm:w-32">
                     {Array.from({length: 12}, (_, i) => i + 1).map(m => (
                       <option key={m} value={m}>{new Date(0, m - 1).toLocaleString('id-ID', {month: 'long'})}</option>
@@ -256,6 +274,8 @@ export default function Attendance() {
                       <option key={y} value={y}>{y}</option>
                     ))}
                   </Select>
+                  </>
+                  )}
                 </div>
               )}
             </div>
@@ -376,7 +396,7 @@ export default function Attendance() {
               ) : rekapData.length === 0 ? (
                 <div className="py-12 flex flex-col items-center justify-center text-on-surface-variant border-2 border-dashed border-outline-variant rounded-xl">
                    <p className="text-lg font-medium text-on-surface">Belum ada data</p>
-                   <p className="text-sm">Tidak ada data presensi pada bulan ini.</p>
+                   <p className="text-sm">Tidak ada data presensi pada {periodeLabel}.</p>
                 </div>
               ) : (
                 <>
@@ -395,7 +415,10 @@ export default function Attendance() {
                     </ResponsiveContainer>
                   </div>
 
-                  <div className="flex justify-end mb-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                    <p className="text-sm text-on-surface-variant">
+                      Rekap <span className="font-semibold text-on-surface">{periodeLabel}</span> · {rekapData.length} siswa
+                    </p>
                     <Button variant="outline" size="sm" className="gap-2 bg-secondary-container/30 text-on-secondary-container border-secondary/30 hover:bg-secondary-container/60" onClick={handleExport} disabled={isExporting}>
                       {isExporting ? <div className="w-4 h-4 border-2 border-secondary/40 border-t-green-700 rounded-full animate-spin" /> : <Download className="w-4 h-4" />}
                       Export Excel
@@ -434,13 +457,13 @@ export default function Attendance() {
                               {siswa.nama}
                               <div className="text-xs text-outline-variant font-normal">{siswa.nis}</div>
                             </td>
-                            <td className="px-4 py-3 text-center font-medium bg-secondary-container/30/30">{siswa.hadir}</td>
-                            <td className="px-4 py-3 text-center bg-tertiary-fixed/50/30">{siswa.izin}</td>
-                            <td className="px-4 py-3 text-center bg-tertiary-fixed/50/30">{siswa.sakit}</td>
+                            <td className="px-4 py-3 text-center font-medium bg-secondary-container/20">{siswa.hadir}</td>
+                            <td className="px-4 py-3 text-center bg-tertiary-fixed/20">{siswa.izin}</td>
+                            <td className="px-4 py-3 text-center bg-tertiary-fixed/20">{siswa.sakit}</td>
                             <td className="px-4 py-3 text-center bg-error-container/30 text-error font-medium">{siswa.alpha}</td>
                             <td className="px-4 py-3 text-center bg-error-container/30 text-error font-medium">{siswa.bolos}</td>
-                            <td className="px-4 py-3 text-center font-bold" style={{ color: getPercentageColor(siswa.persentase) }}>
-                              {siswa.persentase}%
+                            <td className="px-4 py-3 text-center font-bold" style={siswa.total > 0 ? { color: getPercentageColor(siswa.persentase) } : undefined}>
+                              {siswa.total > 0 ? `${siswa.persentase}%` : <span className="text-outline-variant font-normal">—</span>}
                             </td>
                           </tr>
                         ))}

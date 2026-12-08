@@ -8,10 +8,13 @@ import { Badge } from '../../../components/ui/badge';
 import { Search, Download, AlertTriangle, X, ChevronUp, ChevronDown, CheckCircle2, XCircle, MinusCircle, RotateCcw } from 'lucide-react';
 import api from '../../../lib/api';
 import { useModalA11y } from '../../../hooks/useModalA11y';
+import RekapNilaiSemester from './RekapNilaiSemester';
 
 export default function RekapNilai() {
   const [searchParams] = useSearchParams();
   const preselectedId = searchParams.get('ujianId');
+  // Tab: rekap per ujian (detail sesi) atau matriks nilai per semester.
+  const [tab, setTab] = useState<'UJIAN' | 'SEMESTER'>(preselectedId ? 'UJIAN' : 'SEMESTER');
 
   const [ujianList, setUjianList] = useState<any[]>([]);
   const [selectedUjian, setSelectedUjian] = useState<string>('');
@@ -107,33 +110,11 @@ export default function RekapNilai() {
     return (va - vb) * mul;
   }) : [];
 
-  const getToken = () => {
-    let token = localStorage.getItem('token');
-    if (!token) {
-      try {
-        const raw = localStorage.getItem('auth-storage');
-        if (raw) token = JSON.parse(raw)?.state?.token;
-      } catch { /* ignore */ }
-    }
-    return token;
-  };
-
   const handleExport = async (format: 'xlsx' | 'pdf') => {
     if (!selectedUjian) return;
     try {
       setIsExporting(format);
-      const token = getToken();
-      const resp = await fetch(`/api/guru/ujian/${selectedUjian}/export?format=${format}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      if (!resp.ok) throw new Error('Gagal mengunduh file');
-      const blob = await resp.blob();
-      const href = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = href;
-      a.download = `nilai-ujian.${format === 'xlsx' ? 'xlsx' : 'pdf'}`;
-      a.click();
-      URL.revokeObjectURL(href);
+      await api.download(`/api/guru/ujian/${selectedUjian}/export?format=${format}`, `nilai-ujian.${format}`);
       toast.success(`File ${format.toUpperCase()} berhasil diunduh`);
     } catch (err: any) {
       toast.error(err.message || 'Gagal mengunduh file');
@@ -180,7 +161,7 @@ export default function RekapNilai() {
       if (reason === 'timeout') return <Badge variant="warning">Waktu Habis</Badge>;
       return <Badge variant="success">Selesai</Badge>;
     }
-    if (status === 'SEDANG_BERLANGSUNG') return <Badge className="bg-primary-container/150 text-white border-0">Berlangsung</Badge>;
+    if (status === 'SEDANG_BERLANGSUNG') return <Badge className="bg-primary text-white border-0">Berlangsung</Badge>;
     return <Badge variant="outline" className="text-on-surface-variant">Belum Mulai</Badge>;
   };
 
@@ -242,7 +223,7 @@ export default function RekapNilai() {
               ) : detailData ? (
                 <div className="space-y-3">
                   {detailData.detail.map((item: any) => (
-                    <div key={item.nomor} className={`rounded-xl border p-4 ${item.tidakDijawab ? 'border-outline-variant bg-surface-container-low' : item.isBenar ? 'border-secondary/30 bg-secondary-container/30/50' : 'border-error/20 bg-error-container/50'}`}>
+                    <div key={item.nomor} className={`rounded-xl border p-4 ${item.tidakDijawab ? 'border-outline-variant bg-surface-container-low' : item.isBenar ? 'border-secondary/30 bg-secondary-container/20' : 'border-error/20 bg-error-container/50'}`}>
                       <div className="flex items-start gap-3">
                         <span className="shrink-0 w-7 h-7 rounded-full bg-surface-container-high text-on-surface text-xs font-bold flex items-center justify-center">{item.nomor}</span>
                         <div className="flex-1 min-w-0">
@@ -301,14 +282,31 @@ export default function RekapNilai() {
           <h1 className="text-2xl font-bold tracking-tight text-on-surface">Rekapitulasi Nilai</h1>
           <p className="text-on-surface-variant mt-1">Pantau hasil ujian dan analisis performa siswa.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex bg-surface-container p-1 rounded-lg" role="tablist" aria-label="Jenis rekap nilai">
+          {([['SEMESTER', 'Per Semester'], ['UJIAN', 'Per Ujian']] as const).map(([val, label]) => (
+            <button
+              key={val}
+              role="tab"
+              aria-selected={tab === val}
+              className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${tab === val ? 'bg-white text-on-surface shadow-sm' : 'text-on-surface-variant hover:text-on-surface'}`}
+              onClick={() => setTab(val)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {tab === 'SEMESTER' ? <RekapNilaiSemester /> : (
+      <>
+      <div className="flex flex-wrap justify-end gap-2">
           <Button
             variant="outline"
             onClick={() => handleExport('xlsx')}
             disabled={isExporting !== null || !selectedUjian}
             className="gap-2 bg-secondary-container/30 text-on-secondary-container border-secondary/30 hover:bg-secondary-container/60 hover:text-on-secondary-container"
           >
-            {isExporting === 'xlsx' ? <div className="w-4 h-4 border-2 border-secondary/40 border-t-green-700 rounded-full animate-spin" /> : <Download className="w-4 h-4" />}
+            {isExporting === 'xlsx' ? <div className="w-4 h-4 border-2 border-secondary/40 border-t-secondary rounded-full animate-spin" /> : <Download className="w-4 h-4" />}
             Export Excel
           </Button>
           <Button
@@ -317,10 +315,9 @@ export default function RekapNilai() {
             disabled={isExporting !== null || !selectedUjian}
             className="gap-2 bg-error-container text-error border-error/20 hover:bg-error-container hover:text-error"
           >
-            {isExporting === 'pdf' ? <div className="w-4 h-4 border-2 border-error/40 border-t-red-700 rounded-full animate-spin" /> : <Download className="w-4 h-4" />}
+            {isExporting === 'pdf' ? <div className="w-4 h-4 border-2 border-error/40 border-t-error rounded-full animate-spin" /> : <Download className="w-4 h-4" />}
             Export PDF
           </Button>
-        </div>
       </div>
 
       <Card>
@@ -396,7 +393,7 @@ export default function RekapNilai() {
                       <th className="px-4 py-3 font-semibold text-center w-24">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-outline-variant/60">
                     {sortedData.map((sesi: any, index: number) => (
                       <tr key={sesi.sesiId ?? sesi.siswa.id} className="hover:bg-surface-container-low/70 transition-colors">
                         <td className="px-4 py-4 text-center text-outline-variant font-medium">{index + 1}</td>
@@ -413,7 +410,7 @@ export default function RekapNilai() {
                             {sesi.nilaiAkhir !== null && (
                               <div className="w-full h-1.5 bg-surface-container rounded-full overflow-hidden max-w-[72px]">
                                 <div
-                                  className={`h-full rounded-full ${sesi.nilaiAkhir >= 75 ? 'bg-secondary-container/300' : sesi.nilaiAkhir >= 60 ? 'bg-tertiary-fixed/500' : 'bg-error-container0'}`}
+                                  className={`h-full rounded-full ${sesi.nilaiAkhir >= 75 ? 'bg-secondary' : sesi.nilaiAkhir >= 60 ? 'bg-tertiary' : 'bg-error'}`}
                                   style={{ width: `${sesi.nilaiAkhir}%` }}
                                 />
                               </div>
@@ -483,6 +480,8 @@ export default function RekapNilai() {
           )}
         </CardContent>
       </Card>
+      </>
+      )}
 
       {/* ── Modal Konfirmasi Reset Sesi ──────────────────── */}
       {resetTarget && (
