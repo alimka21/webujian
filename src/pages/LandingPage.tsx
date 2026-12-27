@@ -254,51 +254,51 @@ export default function LandingPage() {
       {/* ══════════ PROFIL ══════════ */}
       <div id="profil" className={`scroll-mt-20 ${cfgSiap ? '' : 'min-h-[44rem]'}`}>
         <section className="mx-auto max-w-7xl px-6 py-10 lg:py-14">
-          {adaSambutan && (
-            <div className="mb-10 grid items-center gap-10 lg:mb-14 lg:grid-cols-12">
-              <Reveal className="lg:col-span-5">
-                <div className="relative mx-auto max-w-sm">
-                  <div className="absolute -left-4 -top-4 h-full w-full rounded-[2rem] bg-bone-300" />
-                  <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] bg-gradient-to-br from-navy-700 to-navy-950">
-                    {cfg.kepsekFotoUrl ? (
-                      <img src={cfg.kepsekFotoUrl} alt={`Foto ${namaKepsek}`} loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top" />
-                    ) : (
-                      <>
-                        <div className="bg-kawung absolute inset-0 text-white opacity-10" />
-                        <span className="absolute inset-0 grid place-items-center font-display text-7xl font-extrabold text-white/90">{inisial(namaKepsek)}</span>
-                      </>
-                    )}
+          {/* Sambutan dan angka sekolah dalam satu kartu; tanpa sambutan, tersisa baris angkanya */}
+          <div className="overflow-hidden rounded-[2rem] bg-white shadow-xl shadow-ink/5 ring-1 ring-bone-200">
+            {adaSambutan && (
+              <div className="grid lg:grid-cols-12">
+                <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-navy-700 to-navy-950 sm:aspect-[16/10] lg:col-span-4 lg:aspect-auto lg:min-h-[24rem]">
+                  {cfg.kepsekFotoUrl ? (
+                    <img src={cfg.kepsekFotoUrl} alt={`Foto ${namaKepsek}`} loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top" />
+                  ) : (
+                    <>
+                      <div className="bg-kawung absolute inset-0 text-white opacity-10" />
+                      <span className="absolute inset-0 grid place-items-center font-display text-7xl font-extrabold text-white/90">{inisial(namaKepsek)}</span>
+                    </>
+                  )}
+                </div>
+                <div className="flex flex-col justify-center p-6 sm:p-10 lg:col-span-8">
+                  <SectionHeading eyebrow="Sambutan" title={`Sambutan ${jabatanKepsek}`} />
+                  <p className="mt-6 whitespace-pre-line text-lg leading-relaxed text-ink/75">
+                    {isi(cfg.kepsekSambutan) || `Selamat datang di website resmi ${namaSekolah}.`}
+                  </p>
+                  <div className="mt-6 flex items-center gap-4">
+                    <span className="h-10 w-1 rounded-full bg-navy-700" />
+                    <div>
+                      <p className="font-display font-bold text-ink">{namaKepsek}</p>
+                      {isi(cfg.kepsekNama) && <p className="text-sm text-ink/60">{jabatanKepsek}</p>}
+                    </div>
                   </div>
                 </div>
-              </Reveal>
-              <Reveal delay={0.1} className="lg:col-span-7">
-                <SectionHeading eyebrow="Sambutan" title={`Sambutan ${jabatanKepsek}`} />
-                <p className="mt-8 whitespace-pre-line text-lg leading-relaxed text-ink/75">
-                  {isi(cfg.kepsekSambutan) || `Selamat datang di website resmi ${namaSekolah}.`}
-                </p>
-                <div className="mt-8 flex items-center gap-4 border-t border-bone-200 pt-6">
-                  <span className="h-10 w-1 rounded-full bg-navy-700" />
-                  <div>
-                    <p className="font-display font-bold text-ink">{namaKepsek}</p>
-                    {isi(cfg.kepsekNama) && <p className="text-sm text-ink/60">{jabatanKepsek}</p>}
-                  </div>
-                </div>
-              </Reveal>
-            </div>
-          )}
-
-          <dl id="statistik" className="grid grid-cols-2 gap-y-8 rounded-3xl bg-ink px-6 py-10 text-white lg:grid-cols-4 lg:divide-x lg:divide-white/10">
-            {statistik.map(({ Icon, nilai, label }) => (
-              <div key={label} className="flex flex-col items-center px-4 text-center">
-                <Icon className="h-6 w-6 text-bone-300" />
-                <dd className="mt-3 font-display text-3xl font-extrabold tabular-nums tracking-tight sm:text-4xl">{nilai}</dd>
-                <dt className="mt-1 text-sm text-bone-100/70">{label}</dt>
               </div>
-            ))}
-          </dl>
+            )}
+
+            <dl id="statistik" className="grid grid-cols-2 gap-y-8 bg-navy-900 px-6 py-8 text-white lg:grid-cols-4 lg:divide-x lg:divide-white/10">
+              {statistik.map(({ Icon, nilai, label }) => (
+                <div key={label} className="flex items-center justify-center gap-4 px-2 max-sm:flex-col max-sm:gap-2 max-sm:text-center">
+                  <Icon className="h-7 w-7 shrink-0 text-bone-300" />
+                  <div className="flex flex-col-reverse">
+                    <dt className="text-sm text-bone-100/70">{label}</dt>
+                    <dd className="font-display text-3xl font-extrabold tabular-nums tracking-tight">{nilai}</dd>
+                  </div>
+                </div>
+              ))}
+            </dl>
+          </div>
 
           {(sejarah || cfg.profilImageUrl) && (
-            <div className={`mt-10 grid items-center gap-10 lg:mt-8 ${sejarah && cfg.profilImageUrl ? 'lg:grid-cols-2' : ''}`}>
+            <div className={`mt-10 grid items-center gap-10 lg:mt-14 ${sejarah && cfg.profilImageUrl ? 'lg:grid-cols-2' : ''}`}>
               {cfg.profilImageUrl && (
                 <Reveal>
                   <div className="aspect-[4/3] overflow-hidden rounded-[2rem] bg-bone-200 shadow-lg shadow-ink/10">
