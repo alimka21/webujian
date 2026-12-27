@@ -10,10 +10,9 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       <input
         type={type}
         className={cn(
-          // Design system: rounded-lg, border outline-variant, focus primary ring
-          "flex h-10 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface shadow-sm transition-colors",
+          "flex h-9 w-full rounded-lg border border-outline-variant bg-white px-3 py-2 text-sm text-on-surface transition-colors",
           "file:border-0 file:bg-transparent file:text-sm file:font-medium",
-          "placeholder:text-on-surface-variant/70",
+          "placeholder:text-outline",
           "focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20",
           "disabled:cursor-not-allowed disabled:opacity-50",
           className
@@ -31,7 +30,7 @@ const Label = React.forwardRef<HTMLLabelElement, React.LabelHTMLAttributes<HTMLL
     <label
       ref={ref}
       className={cn(
-        "text-label-md font-medium leading-none text-on-surface peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+        "text-sm font-medium text-on-surface leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
         className
       )}
       {...props}

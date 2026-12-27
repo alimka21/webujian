@@ -24,7 +24,7 @@
 ```tsx
 if (isLoading) return (
   <div className="flex flex-col items-center py-12">
-    <div className="w-6 h-6 border-4 border-blue-600/30 border-t-blue-600 
+    <div className="w-6 h-6 border-4 border-primary/30 border-t-primary 
                     rounded-full animate-spin mb-2" />
     <span className="text-sm text-gray-500">Memuat...</span>
   </div>
@@ -93,4 +93,9 @@ const [errors, setErrors] = useState<Record<string, string>>({});
 - ≥ 75 → `text-green-600` / `bg-green-50`
 - 60–74 → `text-yellow-600` / `bg-yellow-50`
 - < 60 → `text-red-600` / `bg-red-50`
- 
+
+---
+
+## Tema Warna
+
+Navy, krem (`bone`), dan hitam (`ink`) untuk publik, dashboard, dan ujian. Pakai token di `src/index.css` (`primary`, `navy-*`, `bone-*`, `ink`), jangan `blue-*` bawaan Tailwind. Hijau (`secondary`) untuk berhasil, kuning (`tertiary`) untuk peringatan.

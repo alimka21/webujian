@@ -1,7 +1,6 @@
 import { toast } from 'sonner';
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Select } from "../../components/ui/select";
@@ -9,6 +8,9 @@ import { Clock, BookOpen, AlertCircle, FileText, CheckCircle2, History, ChevronU
 import api from "../../lib/api";
 import { formatDate } from "../../lib/utils";
 import { useModalA11y } from "../../hooks/useModalA11y";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { ChipNilai } from "../../components/Nilai";
+import { keluarLayarPenuh, masukLayarPenuh, siapkanAlarm } from "../../lib/layarUjian";
 
 export default function ExamList() {
   const navigate = useNavigate();
@@ -16,6 +18,7 @@ export default function ExamList() {
   const [ujianAktif, setUjianAktif] = useState<any[]>([]);
   const [riwayat, setRiwayat] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [startingUjianId, setStartingUjianId] = useState<string | null>(null);
 
   // Modal konfirmasi mulai
@@ -46,6 +49,7 @@ export default function ExamList() {
   const fetchData = async () => {
     try {
       setIsLoading(true);
+      setErrorMsg(null);
       if (activeTab === 'AKTIF') {
         const res = await api.get('/api/siswa/ujian-aktif');
         setUjianAktif(res);
@@ -55,8 +59,8 @@ export default function ExamList() {
         const res = await api.get('/api/siswa/hasil?limit=100');
         setRiwayat(res?.data ?? []);
       }
-    } catch (error) {
-      console.error(error);
+    } catch (error: any) {
+      setErrorMsg(error?.message || 'Gagal memuat data ujian.');
     } finally {
       setIsLoading(false);
     }
@@ -65,33 +69,22 @@ export default function ExamList() {
   const handleMulaiUjian = async (ujianId: string) => {
     try {
       setStartingUjianId(ujianId);
+      // Browser hanya mengizinkan layar penuh dan suara langsung dari klik ini.
+      siapkanAlarm();
+      const layarPenuh = masukLayarPenuh();
       const res = await api.post(`/api/siswa/ujian/${ujianId}/mulai`);
+      await layarPenuh;
       setConfirmModal(null);
-
-      // Buka ujian di tab baru supaya dashboard siswa tetap utuh di tab asli.
-      // Kalau popup di-block browser, fallback ke navigate biasa (tab yang sama).
-      const examUrl = `/exam/${res.sessionId}`;
-      const newTab = window.open(examUrl, '_blank', 'noopener,noreferrer');
-      if (!newTab) {
-        toast.warning('Tab baru di-block browser, lanjut di tab ini');
-        navigate(examUrl);
-      } else {
-        toast.success('Ujian dibuka di tab baru. Selamat mengerjakan!');
-      }
+      navigate(`/exam/${res.sessionId}`);
     } catch (err: any) {
+      await keluarLayarPenuh();
       toast.error(err.message || 'Gagal memulai ujian');
     } finally {
       setStartingUjianId(null);
     }
   };
 
-  const getScoreColor = (score: number) => {
-    if (score >= 75) return 'text-secondary font-bold bg-secondary-container/30';
-    if (score >= 60) return 'text-on-tertiary-fixed font-bold bg-tertiary-fixed/50';
-    return 'text-error font-bold bg-error-container';
-  };
-
-  const mapelList = Array.from(new Set(riwayat.map(s => s.ujian.mataPelajaran))).sort();
+  const mapelList = Array.from(new Set(riwayat.map(s => s.ujian?.mataPelajaran).filter(Boolean))).sort();
 
   const handleSortRiwayat = (field: 'selesaiAt' | 'nilaiAkhir') => {
     if (sortField === field) {
@@ -103,7 +96,7 @@ export default function ExamList() {
   };
 
   const filteredRiwayat = riwayat
-    .filter(s => !filterMapel || s.ujian.mataPelajaran === filterMapel)
+    .filter(s => !filterMapel || s.ujian?.mataPelajaran === filterMapel)
     .sort((a, b) => {
       const mul = sortDir === 'asc' ? 1 : -1;
       if (sortField === 'nilaiAkhir') {
@@ -116,81 +109,82 @@ export default function ExamList() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-on-surface">Ujian Online</h1>
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-on-surface">Ujian Online</h1>
           <p className="text-on-surface-variant mt-1">Selesaikan ujian Anda tepat waktu.</p>
         </div>
       </div>
 
-      <div className="flex border-b border-outline-variant gap-6">
-        <button
-          className={`pb-3 font-medium transition-colors border-b-2 ${activeTab === 'AKTIF' ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}
-          onClick={() => setActiveTab('AKTIF')}
-        >
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4" /> Ujian Aktif
-          </div>
-        </button>
-        <button
-          className={`pb-3 font-medium transition-colors border-b-2 ${activeTab === 'RIWAYAT' ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}
-          onClick={() => setActiveTab('RIWAYAT')}
-        >
-          <div className="flex items-center gap-2">
-            <History className="w-4 h-4" /> Riwayat Nilai
-          </div>
-        </button>
+      <div className="inline-flex max-w-full gap-1 rounded-full border border-bone-200 bg-white p-1">
+        {([['AKTIF', 'Ujian Aktif', AlertCircle], ['RIWAYAT', 'Riwayat Nilai', History]] as const).map(([id, label, Ikon]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={activeTab === id}
+            onClick={() => setActiveTab(id)}
+            className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${activeTab === id ? 'bg-primary text-white' : 'text-on-surface-variant hover:bg-bone-100 hover:text-on-surface'}`}
+          >
+            <Ikon className="h-4 w-4" /> {label}
+          </button>
+        ))}
       </div>
 
       {isLoading ? (
-         <div className="py-12 text-center text-on-surface-variant">Memuat data...</div>
+        <div className="py-16 flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+          <p className="text-sm text-on-surface-variant">Memuat data...</p>
+        </div>
+      ) : errorMsg ? (
+        <ErrorState message={errorMsg} onRetry={fetchData} />
       ) : activeTab === 'AKTIF' ? (
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {ujianAktif.length === 0 ? (
-            <div className="col-span-full py-16 flex flex-col items-center justify-center text-on-surface-variant border-2 border-dashed border-outline-variant rounded-xl">
+            <div className="col-span-full py-16 flex flex-col items-center justify-center text-on-surface-variant border-2 border-dashed border-bone-200 bg-white rounded-3xl px-6 text-center">
                <CheckCircle2 className="w-12 h-12 text-outline-variant mb-3" />
                <p className="text-lg font-medium text-on-surface">Tidak ada ujian aktif</p>
                <p className="text-sm">Selamat bersantai! Belum ada ujian yang harus dikerjakan.</p>
+               <Button variant="outline" className="mt-4" onClick={() => setActiveTab('RIWAYAT')}>Lihat Riwayat Nilai</Button>
             </div>
           ) : (
             ujianAktif.map(ujian => (
-              <Card key={ujian.id} className="hover:border-outline-variant transition-all flex flex-col">
-                <CardContent className="p-6 flex-1 flex flex-col">
-                  <div className="flex justify-between items-start mb-4">
-                    <Badge variant="outline" className="text-[10px] uppercase font-medium">{ujian.tipeUjian.replace('_', ' ')}</Badge>
-                    <span className="text-xs font-semibold text-error bg-error-container px-2 py-1 rounded-full">
+              <div key={ujian.id} className="bg-white border border-bone-200 rounded-3xl hover:border-navy-200 hover:shadow-md transition-all flex flex-col shadow-sm">
+                <div className="p-6 flex-1 flex flex-col">
+                  <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+                    <Badge variant="outline" className="border-bone-300 bg-bone-50 text-[10px] uppercase font-semibold">{ujian.tipeUjian.replace(/_/g, ' ')}</Badge>
+                    <span className="text-xs font-semibold text-red-700 bg-red-50 ring-1 ring-red-200 px-2.5 py-1 rounded-full">
                       Tutup: {formatDate(ujian.tanggalSelesai, 'datetime')}
                     </span>
                   </div>
-                  <h3 className="font-bold text-lg text-on-surface mb-2 leading-tight">
+                  <h3 className="font-display font-bold text-lg text-on-surface mb-2 leading-snug">
                     {ujian.judul}
                   </h3>
                   <div className="space-y-2 mt-auto pt-4 text-sm text-on-surface-variant">
                     <div className="flex items-center gap-2">
-                      <BookOpen className="w-4 h-4 text-outline-variant" />
+                      <BookOpen className="w-4 h-4 text-primary" />
                       {ujian.mataPelajaran}
                     </div>
                     <div className="flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-outline-variant" />
+                      <Clock className="w-4 h-4 text-primary" />
                       Durasi: {ujian.durasi} menit
                     </div>
                     <div className="flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-outline-variant" />
+                      <FileText className="w-4 h-4 text-primary" />
                       {ujian._count?.soal || 0} Soal
                     </div>
                   </div>
-                  <div className="mt-6 pt-4 border-t border-outline-variant">
-                    <Button className="w-full bg-primary hover:bg-primary/90" onClick={() => setConfirmModal(ujian)}>
+                  <div className="mt-6 pt-4 border-t border-bone-200">
+                    <Button className="w-full" onClick={() => setConfirmModal(ujian)}>
                       Mulai Ujian
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             ))
           )}
         </div>
       ) : (
-        <Card>
+        <div className="bg-white rounded-3xl border border-bone-200 overflow-hidden shadow-sm">
           {riwayat.length > 0 && (
-            <div className="px-6 py-3 border-b border-outline-variant flex items-center gap-3">
+            <div className="px-5 py-4 border-b border-bone-200 flex flex-wrap items-center gap-3">
               <span className="text-sm text-on-surface-variant shrink-0">Filter:</span>
               <Select
                 value={filterMapel}
@@ -205,12 +199,13 @@ export default function ExamList() {
               )}
             </div>
           )}
-          <CardContent className="p-0">
+          <div>
             {riwayat.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center text-on-surface-variant rounded-xl">
                 <History className="w-12 h-12 text-outline-variant mb-3" />
                 <p className="text-lg font-medium text-on-surface">Belum ada riwayat</p>
                 <p className="text-sm">Anda belum mengerjakan ujian apapun.</p>
+                <Button variant="outline" className="mt-4" onClick={() => setActiveTab('AKTIF')}>Lihat Ujian Aktif</Button>
               </div>
             ) : filteredRiwayat.length === 0 ? (
               <div className="py-10 text-center text-on-surface-variant text-sm">
@@ -219,10 +214,10 @@ export default function ExamList() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left">
-                  <thead className="bg-surface-container-low text-on-surface-variant border-b border-outline-variant text-xs uppercase">
-                    <tr>
+                  <thead>
+                    <tr className="border-b border-bone-200 bg-bone-50">
                       <th
-                        className="px-6 py-4 font-semibold cursor-pointer select-none hover:bg-surface-container"
+                        className="px-5 py-4 text-[11px] font-bold text-on-surface-variant uppercase tracking-wider cursor-pointer select-none hover:bg-surface-container-low"
                         onClick={() => handleSortRiwayat('selesaiAt')}
                       >
                         <span className="inline-flex items-center gap-1">
@@ -232,11 +227,11 @@ export default function ExamList() {
                             : <ChevronUp className="w-3.5 h-3.5 opacity-20" />}
                         </span>
                       </th>
-                      <th className="px-6 py-4 font-semibold">Ujian</th>
-                      <th className="px-6 py-4 font-semibold">Mata Pelajaran</th>
-                      <th className="px-6 py-4 font-semibold text-center">Status</th>
+                      <th className="px-5 py-4 text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">Ujian</th>
+                      <th className="hidden md:table-cell px-5 py-4 text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">Mata Pelajaran</th>
+                      <th className="hidden md:table-cell px-5 py-4 text-[11px] font-bold text-on-surface-variant uppercase tracking-wider text-center">Status</th>
                       <th
-                        className="px-6 py-4 font-semibold text-center cursor-pointer select-none hover:bg-surface-container"
+                        className="px-5 py-4 text-[11px] font-bold text-on-surface-variant uppercase tracking-wider text-center cursor-pointer select-none hover:bg-surface-container-low"
                         onClick={() => handleSortRiwayat('nilaiAkhir')}
                       >
                         <span className="inline-flex items-center justify-center gap-1">
@@ -248,43 +243,40 @@ export default function ExamList() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-bone-200">
                     {filteredRiwayat.map(sesi => (
                       <tr
                         key={sesi.id}
-                        className="hover:bg-primary-container/15/40 transition-colors cursor-pointer"
+                        className="hover:bg-navy-50 transition-colors cursor-pointer"
                         onClick={() => navigate(`/dashboard/siswa/hasil/${sesi.id}`)}
                         title="Klik untuk lihat detail"
                       >
-                        <td className="px-6 py-4 text-on-surface-variant whitespace-nowrap">
+                        <td className="px-5 py-4 text-on-surface-variant sm:whitespace-nowrap">
                           {formatDate(sesi.selesaiAt || sesi.mulaiAt)}
                         </td>
-                        <td className="px-6 py-4 font-medium text-on-surface">
-                          {sesi.ujian.judul}
+                        <td className="px-5 py-4 font-semibold text-on-surface">
+                          {sesi.ujian?.judul}
+                          <span className="block md:hidden mt-0.5 text-xs font-normal text-on-surface-variant">
+                            {sesi.ujian?.mataPelajaran}{sesi.status === 'AUTO_SUBMIT' && ' · Auto-Submit'}
+                          </span>
                         </td>
-                        <td className="px-6 py-4 text-on-surface-variant">
-                          {sesi.ujian.mataPelajaran}
+                        <td className="hidden md:table-cell px-5 py-4 text-on-surface-variant">
+                          {sesi.ujian?.mataPelajaran}
                         </td>
-                        <td className="px-6 py-4 text-center">
+                        <td className="hidden md:table-cell px-5 py-4 text-center">
                           <Badge
                             variant="outline"
                             className={
-                              sesi.status === 'SELESAI' ? 'border-secondary/30 text-on-secondary-container bg-secondary-container/30' :
-                              sesi.status === 'AUTO_SUBMIT' ? 'border-error/20 text-error bg-error-container' : ''
+                              sesi.status === 'SELESAI' ? 'border-green-200 text-green-700 bg-green-50' :
+                              sesi.status === 'AUTO_SUBMIT' ? 'border-red-200 text-red-700 bg-red-50' : ''
                             }
                           >
                             {sesi.status === 'SELESAI' ? 'Selesai' :
                              sesi.status === 'AUTO_SUBMIT' ? 'Auto-Submit' : sesi.status}
                           </Badge>
                         </td>
-                        <td className="px-6 py-4 text-center">
-                          {sesi.nilaiAkhir !== null ? (
-                            <span className={`inline-flex items-center justify-center min-w-[3rem] px-2 py-1 rounded-md ${getScoreColor(sesi.nilaiAkhir)}`}>
-                              {sesi.nilaiAkhir}
-                            </span>
-                          ) : (
-                            <span className="text-outline-variant">—</span>
-                          )}
+                        <td className="px-5 py-4 text-center">
+                          <ChipNilai nilai={sesi.nilaiAkhir} kosong="—" />
                         </td>
                       </tr>
                     ))}
@@ -292,38 +284,38 @@ export default function ExamList() {
                 </table>
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       )}
 
       {/* Modal Konfirmasi Mulai Ujian */}
       {confirmModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-inverse-surface/50 backdrop-blur-sm">
-          <Card
-            ref={confirmModalRef as React.RefObject<HTMLDivElement>}
+          <div
+            ref={confirmModalRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="mulai-ujian-title"
-            className="w-full max-w-md shadow-xl border-0 animate-in fade-in zoom-in-95 duration-200"
+            className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white rounded-3xl shadow-2xl animate-in fade-in zoom-in-95 duration-200"
           >
-            <CardHeader className="bg-primary-container/15/50 border-b border-primary/20 pb-4">
-              <CardTitle id="mulai-ujian-title" className="text-xl">Mulai Ujian?</CardTitle>
-              <CardDescription>Perhatikan peraturan sebelum memulai ujian.</CardDescription>
-            </CardHeader>
-            <CardContent className="pt-6 space-y-4">
+            <div className="px-6 py-5 bg-navy-800 text-white">
+              <h2 id="mulai-ujian-title" className="font-display text-xl font-bold">Mulai Ujian?</h2>
+              <p className="text-sm text-white/75 mt-0.5">Perhatikan peraturan sebelum memulai ujian.</p>
+            </div>
+            <div className="px-6 pt-6 pb-4 space-y-4">
               <div className="font-semibold text-on-surface text-lg">{confirmModal.judul}</div>
               <ul className="text-sm text-on-surface-variant space-y-2 list-disc pl-5">
                 <li>Durasi ujian adalah <b>{confirmModal.durasi} menit</b>. Waktu tidak akan berhenti meskipun Anda keluar dari browser.</li>
-                <li>Sistem dilengkapi dengan <b>Anti-Cheat</b>. Keluar dari fullscreen atau pindah tab akan tercatat sebagai pelanggaran.</li>
-                <li>Setelah 3x pelanggaran, ujian akan <b>otomatis diakhiri</b>.</li>
+                <li>Ujian berjalan <b>layar penuh</b>. Keluar dari layar penuh, pindah tab, atau membuka aplikasi lain membunyikan alarm dan <b>tercatat di guru dan admin</b>.</li>
+                <li>Pada pelanggaran ke-3, ujian <b>otomatis diakhiri</b>.</li>
                 <li>Pastikan koneksi internet Anda stabil sebelum memulai.</li>
               </ul>
-              <div className="bg-tertiary-fixed/50 text-on-tertiary-fixed p-3 rounded-lg text-sm border border-tertiary-fixed mt-4 flex items-start gap-2">
+              <div className="bg-amber-50 text-amber-900 p-3 rounded-xl text-sm border border-amber-200 mt-4 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>Ujian yang sudah dimulai tidak bisa dibatalkan atau diulangi.</span>
               </div>
-            </CardContent>
-            <div className="p-4 bg-surface-container-low border-t border-outline-variant flex justify-end gap-3 rounded-b-xl">
+            </div>
+            <div className="px-6 py-4 bg-bone-50 border-t border-bone-200 flex justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => setConfirmModal(null)} disabled={startingUjianId !== null}>Batal</Button>
               <Button onClick={() => handleMulaiUjian(confirmModal.id)} disabled={startingUjianId === confirmModal.id} className="gap-2">
                 {startingUjianId === confirmModal.id ? (
@@ -336,7 +328,7 @@ export default function ExamList() {
                 )}
               </Button>
             </div>
-          </Card>
+          </div>
         </div>
       )}
     </div>

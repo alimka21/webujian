@@ -9,9 +9,7 @@ import { Input, Label } from '../components/ui/input';
 import { Select } from '../components/ui/select';
 import api from '../lib/api';
 import { cn } from '../lib/utils';
-import SiteFooter from '../components/SiteFooter';
-import PublicNavbar from '../components/layout/PublicNavbar';
-import PublicPageHeader from '../components/layout/PublicPageHeader';
+import PublicLayout, { PageHeader } from '../components/PublicLayout';
 
 const STATUS_OPTIONS = [
   { value: 'KULIAH', label: 'Kuliah', Icon: GraduationCap },
@@ -20,7 +18,12 @@ const STATUS_OPTIONS = [
   { value: 'TIDAK_DIKETAHUI', label: 'Tidak disebutkan', Icon: HelpCircle },
 ];
 
-const JURUSAN_OPTIONS = ['TKJ', 'TKRO', 'APAT'];
+// value = kode yang tersimpan di data alumni, jangan diubah
+const JURUSAN_OPTIONS = [
+  { value: 'APAT', label: 'Perikanan (APAT)' },
+  { value: 'TKJ', label: 'Teknik Komputer dan Informatika (TKJ)' },
+  { value: 'TKRO', label: 'Teknik Otomotif (TKRO)' },
+];
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -95,17 +98,14 @@ export default function AlumniRegister() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <PublicNavbar />
-
-      <PublicPageHeader
-        eyebrow="Tracer Alumni"
+    <PublicLayout>
+      <PageHeader
         title="Daftar Sebagai Alumni"
-        description="Bantu sekolah memetakan jejak lulusan. Data ditampilkan di statistik alumni publik setelah diverifikasi."
-        breadcrumbs={[{ label: 'Beranda', to: '/' }, { label: 'Alumni', to: '/#alumni' }, { label: 'Daftar' }]}
+        desc="Bantu sekolah memetakan jejak lulusan. Data ditampilkan di statistik alumni publik setelah diverifikasi."
+        jejak={[{ label: 'Alumni', to: '/#alumni' }, { label: 'Daftar' }]}
       />
 
-      <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 -mt-10 pb-16 relative">
+      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 -mt-12 pb-24 relative z-10">
         {isSuccess ? (
           <div className="max-w-lg mx-auto rounded-[2rem] bg-surface-container-lowest ring-1 ring-outline-variant/70 shadow-xl p-8 md:p-10 text-center">
             <span className="mx-auto w-16 h-16 rounded-2xl bg-secondary-container text-on-secondary-container flex items-center justify-center mb-5">
@@ -160,7 +160,7 @@ export default function AlumniRegister() {
                     <Label htmlFor="jurusan">Jurusan <span className="text-on-surface-variant font-normal">(opsional)</span></Label>
                     <Select id="jurusan" value={jurusan} onChange={e => setJurusan(e.target.value)} className="h-11">
                       <option value="">Pilih jurusan</option>
-                      {JURUSAN_OPTIONS.map(j => <option key={j} value={j}>{j}</option>)}
+                      {JURUSAN_OPTIONS.map(j => <option key={j.value} value={j.value}>{j.label}</option>)}
                     </Select>
                   </div>
                 </div>
@@ -234,7 +234,7 @@ export default function AlumniRegister() {
                 { Icon: Users, title: 'Kontak tetap privat', desc: 'Email / nomor HP hanya dipakai sekolah untuk verifikasi.' },
               ].map(({ Icon, title, desc }) => (
                 <div key={title} className="flex gap-4 rounded-2xl bg-surface-container-lowest ring-1 ring-outline-variant/70 p-5">
-                  <span className="w-10 h-10 rounded-xl bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center shrink-0">
+                  <span className="w-10 h-10 rounded-xl bg-navy-50 text-navy-700 flex items-center justify-center shrink-0">
                     <Icon className="w-5 h-5" />
                   </span>
                   <div>
@@ -246,9 +246,7 @@ export default function AlumniRegister() {
             </aside>
           </div>
         )}
-      </main>
-
-      <SiteFooter />
-    </div>
+      </div>
+    </PublicLayout>
   );
 }

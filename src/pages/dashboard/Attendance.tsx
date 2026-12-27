@@ -325,7 +325,7 @@ export default function Attendance() {
                           <th className="px-4 py-3 font-semibold">Keterangan</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-bone-200">
                         {presensiSiswa.map((siswa, idx) => (
                           <tr key={siswa.id} className="hover:bg-surface-container-low/50 transition-colors">
                             <td className="px-4 py-4 text-on-surface-variant">{idx + 1}</td>
@@ -450,7 +450,7 @@ export default function Attendance() {
                           ))}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-bone-200">
                         {sortedRekap.map((siswa, idx) => (
                           <tr key={idx} className="hover:bg-surface-container-low/50">
                             <td className="px-4 py-3 font-medium text-on-surface">

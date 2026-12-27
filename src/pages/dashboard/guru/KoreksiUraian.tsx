@@ -131,7 +131,7 @@ export default function KoreksiUraian() {
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] gap-3">
-        <div className="w-8 h-8 border-4 border-primary/30 border-t-blue-600 rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
         <p className="text-sm text-on-surface-variant">Memuat data koreksi...</p>
       </div>
     );
@@ -285,7 +285,7 @@ export default function KoreksiUraian() {
                                   id={`catatan-${jwb.jawabanId}`}
                                   value={draft.catatanGuru}
                                   onChange={e => handleDraftChange(sesi.sesiId, jwb.jawabanId!, 'catatanGuru', e.target.value)}
-                                  className="w-full min-h-[72px] p-3 rounded-md border border-outline-variant bg-transparent text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-600 resize-y"
+                                  className="w-full min-h-[72px] p-3 rounded-md border border-outline-variant bg-transparent text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary resize-y"
                                   placeholder="Catatan atau koreksi untuk siswa..."
                                 />
                               </div>

@@ -286,8 +286,13 @@ const authLimiter = rateLimit({
   message: { error: "Terlalu banyak percobaan login. Coba lagi dalam 15 menit." },
   standardHeaders: true,
   legacyHeaders: false,
-  // Pre-login req.userId undefined → fallback ke IP (brute force protection)
-  keyGenerator: (req) => req.userId || ipKeyGenerator(req.ip || '0.0.0.0'),
+  // Kunci per akun (role + email/NIS), bukan per IP: satu sekolah di belakang satu Wi-Fi
+  // memakai IP yang sama, jadi batas per IP bisa memblokir semua orang sekaligus.
+  keyGenerator: (req) => {
+    const id = String(req.body?.identifier ?? '').toLowerCase().trim();
+    const role = String(req.body?.role ?? '').toUpperCase().trim();
+    return id && role ? `${role}:${id}` : ipKeyGenerator(req.ip || '0.0.0.0');
+  },
 });
 app.use("/api/auth/login", authLimiter);
 

@@ -104,3 +104,13 @@ nilaiAkhir = (totalPoinBenar / totalPoinSemua) * 100
 ```
 
 Dibulatkan 2 desimal. Disimpan di `SesiUjian.nilaiAkhir`.
+
+---
+
+## Aturan Server (jangan dilonggarkan)
+
+- Jawaban yang masuk setelah waktu habis atau sesi berakhir ditolak dengan 409.
+- Soal yang dikosongkan siswa menghapus jawaban lamanya.
+- Kunci dan pembahasan baru dikirim ke siswa setelah `tanggalSelesai` ujian lewat.
+- Sisa waktu di layar siswa memakai `waktuServer`, bukan jam perangkat.
+- Guru hanya bisa melihat dan mengubah kelas serta siswa yang diajarnya (403 untuk yang lain).

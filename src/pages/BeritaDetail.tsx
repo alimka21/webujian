@@ -1,16 +1,16 @@
 import { toast } from 'sonner';
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Calendar, Clock, Share2, Link as LinkIcon, Newspaper, Loader2, MessageCircle, Facebook, Twitter } from 'lucide-react';
+import { ArrowRight, Calendar, Share2, Link as LinkIcon, FileText } from 'lucide-react';
+import { Button } from '../components/ui/button';
 import api from '../lib/api';
-import SiteFooter from '../components/SiteFooter';
-import PublicNavbar from '../components/layout/PublicNavbar';
-import { Reveal } from '../components/ui/Reveal';
+import KartuBerita, { formatTanggal, type BeritaRingkas } from '../components/KartuBerita';
+import PublicLayout, { Kosong, Memuat, PageHeader } from '../components/PublicLayout';
 
 export default function BeritaDetail() {
   const { slug } = useParams();
   const [berita, setBerita] = useState<any>(null);
-  const [beritaLain, setBeritaLain] = useState<any[]>([]);
+  const [beritaLain, setBeritaLain] = useState<BeritaRingkas[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -79,153 +79,99 @@ export default function BeritaDetail() {
     window.open(`https://twitter.com/intent/tweet?text=${text}&url=${encodeURIComponent(shareUrl)}`, '_blank', 'noopener,noreferrer');
   };
 
-  const tanggal = (iso: string, panjang = false) => new Date(iso).toLocaleDateString('id-ID', panjang
-    ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
-    : { day: 'numeric', month: 'short', year: 'numeric' });
-
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex flex-col">
-        <PublicNavbar />
-        <div className="flex-1 flex flex-col items-center justify-center gap-3 text-on-surface-variant py-32">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-          <p>Memuat...</p>
-        </div>
-      </div>
+      <PublicLayout>
+        <Memuat teks="Memuat berita..." />
+      </PublicLayout>
     );
   }
 
   if (!berita) {
     return (
-      <div className="min-h-screen bg-background flex flex-col">
-        <PublicNavbar />
-        <div className="flex-1 flex flex-col items-center justify-center text-center px-4 py-32">
-          <span className="w-16 h-16 rounded-2xl bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center mb-5">
-            <Newspaper className="w-8 h-8" />
-          </span>
-          <h1 className="font-display text-2xl md:text-3xl font-extrabold text-on-surface mb-2">Berita Tidak Ditemukan</h1>
-          <p className="text-on-surface-variant mb-7 max-w-sm">Mungkin artikel sudah dihapus atau tautannya tidak valid.</p>
-          <Link to="/berita" className="inline-flex items-center gap-2 rounded-full bg-primary text-on-primary h-11 px-6 font-semibold hover:bg-primary-container transition-colors">
-            <ArrowLeft className="w-4 h-4" /> Lihat Semua Berita
-          </Link>
+      <PublicLayout>
+        <div className="mx-auto max-w-3xl px-6 py-24">
+          <Kosong icon={FileText} judul="Berita Tidak Ditemukan" teks="Mungkin artikel sudah dihapus atau link tidak valid.">
+            <Link to="/berita" className="inline-flex rounded-full bg-navy-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-navy-900">
+              Lihat semua berita
+            </Link>
+          </Kosong>
         </div>
-        <SiteFooter />
-      </div>
+      </PublicLayout>
     );
   }
 
-  // Estimasi waktu baca ±200 kata/menit
-  const menitBaca = Math.max(1, Math.round(String(berita.konten || '').split(/\s+/).filter(Boolean).length / 200));
-  const shareButtons = [
-    { label: 'Bagikan', Icon: Share2, onClick: handleNativeShare },
-    { label: 'WhatsApp', Icon: MessageCircle, onClick: shareWhatsApp },
-    { label: 'Facebook', Icon: Facebook, onClick: shareFacebook },
-    { label: 'X / Twitter', Icon: Twitter, onClick: shareTwitter },
-    { label: 'Salin tautan', Icon: LinkIcon, onClick: handleCopyLink },
-  ];
-
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <PublicNavbar />
+    <PublicLayout>
+      <PageHeader
+        title={berita.judul}
+        jejak={[{ label: 'Berita', to: '/berita' }, { label: 'Artikel' }]}
+        className="!max-w-4xl"
+      >
+        <p className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-bone-100/85">
+          <span className="inline-flex items-center gap-2"><Calendar className="h-4 w-4 text-bone-300" /> {formatTanggal(berita.publishedAt ?? berita.createdAt)}</span>
+        </p>
+      </PageHeader>
 
-      <main className="flex-1 w-full">
-        {/* Header artikel */}
-        <header className="max-w-3xl mx-auto px-4 sm:px-6 pt-10 md:pt-14">
-          <Link to="/berita" className="inline-flex items-center gap-1.5 text-sm font-medium text-on-surface-variant hover:text-primary transition-colors mb-8">
-            <ArrowLeft className="w-4 h-4" /> Semua Berita
-          </Link>
-          <Reveal>
-            <span className="inline-flex text-xs font-semibold text-on-tertiary-fixed bg-tertiary-fixed px-2.5 py-1 rounded-full mb-5">
-              Berita Sekolah
-            </span>
-            <h1 className="font-display text-3xl sm:text-4xl md:text-[2.75rem] font-extrabold tracking-tight text-on-surface leading-[1.15] text-balance">
-              {berita.judul}
-            </h1>
-            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-on-surface-variant">
-              <span className="inline-flex items-center gap-1.5"><Calendar className="w-4 h-4" />{tanggal(berita.publishedAt ?? berita.createdAt, true)}</span>
-              <span className="inline-flex items-center gap-1.5"><Clock className="w-4 h-4" />{menitBaca} menit baca</span>
-            </div>
-          </Reveal>
-        </header>
-
-        {/* Gambar utama — aspect-ratio container reserve height sebelum image load (hindari CLS) */}
+      <div className="relative z-10 mx-auto -mt-12 w-full max-w-4xl px-4 pb-20 sm:px-6">
+        {/* Rasio tetap supaya tata letak tidak bergeser saat gambar selesai dimuat */}
         {berita.imageUrl && (
-          <Reveal className="max-w-5xl mx-auto px-4 sm:px-6 mt-10">
-            <div className="w-full aspect-[16/9] overflow-hidden rounded-[2rem] bg-surface-container shadow-lg">
-              <img src={berita.imageUrl} alt={berita.judul} className="w-full h-full object-cover" />
-            </div>
-          </Reveal>
+          <div className="mb-8 aspect-[16/9] w-full overflow-hidden rounded-3xl bg-bone-200 shadow-xl shadow-ink/10">
+            <img src={berita.imageUrl} alt={berita.judul} className="h-full w-full object-cover" />
+          </div>
         )}
 
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12">
-          <article>
-            {berita.ringkasan && (
-              <p className="font-display text-xl md:text-2xl font-semibold text-on-surface leading-relaxed mb-8 pb-8 border-b border-outline-variant">
-                {berita.ringkasan}
-              </p>
-            )}
-            <div className="text-[17px] md:text-lg text-on-surface/90 leading-[1.85] whitespace-pre-wrap">
-              {berita.konten}
-            </div>
-          </article>
+        {/* Konten */}
+        <article className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-bone-200 md:p-10">
+          {berita.ringkasan && (
+            <p className="mb-8 border-l-4 border-navy-700 pl-5 text-lg font-medium leading-relaxed text-ink/80">
+              {berita.ringkasan}
+            </p>
+          )}
+          <div className="whitespace-pre-wrap text-[17px] leading-[1.85] text-ink/85 md:text-lg">{berita.konten}</div>
 
-          {/* Bagikan */}
-          <div className="mt-12 rounded-2xl bg-surface-container-low ring-1 ring-outline-variant/70 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <p className="font-semibold text-on-surface">Bagikan artikel ini</p>
-            <div className="flex gap-2 flex-wrap">
-              {shareButtons.map(({ label, Icon, onClick }) => (
-                <button
-                  key={label}
-                  onClick={onClick}
-                  aria-label={label}
-                  title={label}
-                  className="w-11 h-11 rounded-full bg-surface-container-lowest ring-1 ring-outline-variant text-on-surface-variant hover:bg-primary hover:text-on-primary hover:ring-primary flex items-center justify-center transition-colors"
-                >
-                  <Icon className="w-4 h-4" />
-                </button>
-              ))}
+          {/* Share */}
+          <div className="mt-10 pt-6 border-t border-bone-200">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <span className="font-display font-bold text-ink">Bagikan artikel</span>
+              <div className="flex gap-2 flex-wrap">
+                <Button variant="outline" size="sm" onClick={handleNativeShare} title="Bagikan">
+                  <Share2 className="w-4 h-4 mr-1.5" /> Bagikan
+                </Button>
+                <Button variant="outline" size="sm" onClick={shareWhatsApp} aria-label="WhatsApp">
+                  WhatsApp
+                </Button>
+                <Button variant="outline" size="sm" onClick={shareFacebook} aria-label="Facebook">
+                  Facebook
+                </Button>
+                <Button variant="outline" size="sm" onClick={shareTwitter} aria-label="X / Twitter">
+                  X / Twitter
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleCopyLink} aria-label="Salin link">
+                  <LinkIcon className="w-4 h-4 mr-1.5" /> Salin
+                </Button>
+              </div>
             </div>
           </div>
-        </div>
+        </article>
+      </div>
 
-        {/* Berita lainnya */}
-        {beritaLain.length > 0 && (
-          <section className="bg-surface-container-low py-16 px-4 sm:px-6">
-            <div className="max-w-6xl mx-auto">
-              <div className="flex items-end justify-between gap-4 mb-8">
-                <h2 className="font-display text-2xl md:text-3xl font-extrabold text-on-surface">Berita Lainnya</h2>
-                <Link to="/berita" className="text-sm font-semibold text-primary inline-flex items-center gap-1.5 hover:gap-2.5 transition-all">
-                  Semua berita <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {beritaLain.map((b: any, i: number) => (
-                  <Reveal key={b.id} delay={i * 0.06}>
-                    <Link
-                      to={`/berita/${b.slug}`}
-                      className="group flex flex-col h-full rounded-[1.5rem] bg-surface-container-lowest ring-1 ring-outline-variant/70 overflow-hidden hover:shadow-lg hover:ring-primary/30 transition-all"
-                    >
-                      <div className="aspect-[16/10] bg-surface-container overflow-hidden">
-                        {b.imageUrl ? (
-                          <img src={b.imageUrl} alt={b.judul} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-outline-variant"><Newspaper className="w-10 h-10" /></div>
-                        )}
-                      </div>
-                      <div className="p-5 flex flex-col flex-1">
-                        <p className="text-xs text-on-surface-variant mb-2">{tanggal(b.publishedAt ?? b.createdAt)}</p>
-                        <h3 className="font-display font-bold text-on-surface leading-snug line-clamp-2 group-hover:text-primary transition-colors">{b.judul}</h3>
-                      </div>
-                    </Link>
-                  </Reveal>
-                ))}
-              </div>
+      {/* Berita lain */}
+      {beritaLain.length > 0 && (
+        <section className="bg-bone-100 py-20">
+          <div className="mx-auto max-w-7xl px-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <h2 className="font-display text-3xl font-extrabold tracking-tight text-ink">Berita Lainnya</h2>
+              <Link to="/berita" className="inline-flex items-center gap-1 text-sm font-semibold text-navy-700 hover:text-ink">
+                Semua berita <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
-          </section>
-        )}
-      </main>
-
-      <SiteFooter />
-    </div>
+            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {beritaLain.map(b => <KartuBerita key={b.id} item={b} varian="grid" />)}
+            </div>
+          </div>
+        </section>
+      )}
+    </PublicLayout>
   );
 }

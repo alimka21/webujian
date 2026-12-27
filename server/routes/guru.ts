@@ -82,6 +82,19 @@ async function canAccessSoal(req: any, soalId: string): Promise<boolean> {
   return !!soal && soal.ujian.guruId === scope.guruId;
 }
 
+/** Kelas yang boleh dikelola guru: yang dia ajar atau walikan. Admin tidak dibatasi. */
+async function bolehKelas(req: any, kelasId?: string | null): Promise<boolean> {
+  const scope = await resolveScope(req);
+  return scope.isAdmin || (!!kelasId && scope.teachingKelasIds.includes(kelasId));
+}
+
+async function bolehSiswa(req: any, siswaId: string): Promise<boolean> {
+  const siswa = await prisma.siswa.findUnique({ where: { id: siswaId }, select: { kelasId: true } });
+  return bolehKelas(req, siswa?.kelasId);
+}
+
+const TOLAK_KELAS = { error: 'Anda tidak mengajar di kelas ini.' };
+
 router.get('/stats', async (req, res, next) => {
   try {
     const guru = await prisma.guru.findUnique({ where: { userId: (req.user as any).userId } });
@@ -174,8 +187,9 @@ router.post('/kelas', async (req, res, next) => {
     const guru = await prisma.guru.findUnique({ where: { userId: (req.user as any).userId } });
     if (!guru) return res.status(404).json({ error: 'Guru tidak ditemukan' });
 
+    const { nama, tingkat, tahunAjaran } = req.body;
     const result = await prisma.kelas.create({
-      data: { ...req.body, guruId: guru.id }
+      data: { nama, tingkat, tahunAjaran, guruId: guru.id }
     });
     invalidateByPrefix(`guru:kelas:${guru.id}`);
     invalidateByPrefix(`guru:stats:${guru.id}`);
@@ -188,9 +202,12 @@ router.post('/kelas', async (req, res, next) => {
 
 router.patch('/kelas/:id', async (req, res, next) => {
   try {
+    if (!(await bolehKelas(req, req.params.id))) return res.status(403).json(TOLAK_KELAS);
+    // Wali kelas (guruId) sengaja tidak bisa diubah dari sini, itu tugas admin.
+    const { nama, tingkat, tahunAjaran } = req.body;
     const result = await prisma.kelas.update({
       where: { id: req.params.id },
-      data: req.body
+      data: { nama, tingkat, tahunAjaran }
     });
     invalidateByPrefix('guru:kelas:');
     invalidateByPrefix('guru:stats:');
@@ -200,6 +217,7 @@ router.patch('/kelas/:id', async (req, res, next) => {
 
 router.delete('/kelas/:id', async (req, res, next) => {
   try {
+    if (!(await bolehKelas(req, req.params.id))) return res.status(403).json(TOLAK_KELAS);
     await prisma.kelas.delete({ where: { id: req.params.id } });
     invalidateByPrefix('guru:kelas:');
     invalidateByPrefix('guru:stats:');
@@ -213,6 +231,7 @@ router.get('/siswa', async (req, res, next) => {
   try {
     const { kelasId } = req.query;
     if (!kelasId) return res.status(400).json({ error: 'kelasId diperlukan' });
+    if (!(await bolehKelas(req, String(kelasId)))) return res.status(403).json(TOLAK_KELAS);
     // Select user eksplisit — JANGAN return password hash (security).
     const siswa = await prisma.siswa.findMany({
       where: { kelasId: String(kelasId) },
@@ -228,6 +247,8 @@ router.get('/siswa', async (req, res, next) => {
 router.post('/siswa', async (req, res, next) => {
   try {
     const { nis, nama, kelasId } = req.body;
+    if (!nis || !nama) return res.status(400).json({ error: 'NIS dan nama wajib diisi' });
+    if (!(await bolehKelas(req, kelasId))) return res.status(403).json(TOLAK_KELAS);
     const password = await bcrypt.hash(nis, 10);
     const email = `${nis}@siswa.sch.id`;
 
@@ -248,7 +269,9 @@ router.post('/siswa', async (req, res, next) => {
 
 router.patch('/siswa/:id', async (req, res, next) => {
   try {
-    const result = await prisma.siswa.update({ where: { id: req.params.id }, data: req.body });
+    if (!(await bolehSiswa(req, req.params.id))) return res.status(403).json(TOLAK_KELAS);
+    const { nama, nis } = req.body;
+    const result = await prisma.siswa.update({ where: { id: req.params.id }, data: { nama, nis } });
     // Pindah kelas affect _count.siswa per-kelas
     invalidateByPrefix('guru:kelas:');
     res.json(result);
@@ -257,6 +280,7 @@ router.patch('/siswa/:id', async (req, res, next) => {
 
 router.delete('/siswa/:id', async (req, res, next) => {
   try {
+    if (!(await bolehSiswa(req, req.params.id))) return res.status(403).json(TOLAK_KELAS);
     await prisma.$transaction(async (tx) => {
       const siswa = await tx.siswa.findUnique({ where: { id: req.params.id } });
       if (!siswa) return;

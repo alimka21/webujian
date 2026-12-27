@@ -3,6 +3,9 @@ import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { getPaginationParams, buildPaginatedResult } from '../lib/pagination';
 import { requireAuth, requireRole } from '../middleware';
+import {
+  BATAS_PELANGGARAN, tipeDikenal, hitungPelanggaran, batasWaktu, lewatWaktu, statusKunci,
+} from '../lib/pelanggaranUjian';
 
 const router = Router();
 router.use(requireAuth, requireRole(['SISWA']));
@@ -15,8 +18,17 @@ router.use(requireAuth, requireRole(['SISWA']));
 async function resolveOwnedSesi(req: any, sessionId: string) {
   return prisma.sesiUjian.findFirst({
     where: { id: sessionId, siswa: { userId: req.user.userId } },
-    select: { id: true, status: true },
+    select: { id: true, status: true, mulaiAt: true, ujian: { select: { durasi: true } } },
   });
+}
+
+const daftarId = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string');
+
+/** Alasan jawaban ditolak, atau null kalau sesi masih boleh diisi. */
+function alasanTerkunci(sesi: { status: string; mulaiAt: Date | null; ujian: { durasi: number } }): string | null {
+  if (sesi.status === 'SELESAI' || sesi.status === 'AUTO_SUBMIT') return 'Ujian sudah selesai, jawaban tidak dapat diubah';
+  if (lewatWaktu(sesi.mulaiAt, sesi.ujian.durasi)) return 'Waktu ujian sudah habis, jawaban tidak dapat diubah';
+  return null;
 }
 
 router.get('/dashboard', async (req, res, next) => {
@@ -55,7 +67,8 @@ router.get('/dashboard', async (req, res, next) => {
         siswaId: siswa.id,
         status: { in: ['SELESAI', 'AUTO_SUBMIT'] }
       },
-      include: { ujian: true }
+      include: { ujian: true },
+      orderBy: { selesaiAt: 'desc' }
     });
 
     const avg = sesiSelesai.length > 0 
@@ -172,9 +185,9 @@ router.get('/sesi/:sessionId', async (req, res, next) => {
           ujian: {
             include: {
               soal: {
-                orderBy: { nomor: 'asc' },
+                orderBy: [{ nomor: 'asc' }, { id: 'asc' }],
                 include: {
-                  opsi: { orderBy: { urutan: 'asc' }, select: { id: true, teks: true, imageUrl: true, urutan: true } }
+                  opsi: { orderBy: [{ urutan: 'asc' }, { id: 'asc' }], select: { id: true, teks: true, imageUrl: true, urutan: true } }
                 }
               }
             }
@@ -190,10 +203,24 @@ router.get('/sesi/:sessionId', async (req, res, next) => {
       return res.status(404).json({ error: 'Sesi tidak ditemukan atau akses ditolak' });
     }
 
+    // Dibuka lagi setelah waktu habis: tutup sesinya, jangan kirim soal.
+    let status = sesi.status;
+    if (status === 'SEDANG_BERLANGSUNG' && lewatWaktu(sesi.mulaiAt, sesi.ujian.durasi)) {
+      await computeAndSaveSubmit(sesi.id, 'timeout', batasWaktu(sesi.mulaiAt, sesi.ujian.durasi) ?? undefined);
+      status = 'AUTO_SUBMIT';
+    }
+    if (status === 'SELESAI' || status === 'AUTO_SUBMIT') {
+      return res.json({ sesi: { id: sesi.id, status } });
+    }
+
     res.json({
+      // Jam server: sisa waktu di layar siswa tidak ikut jam perangkat yang meleset.
+      waktuServer: new Date(),
+      jumlahPelanggaran: await hitungPelanggaran(sesi.id),
+      batasPelanggaran: BATAS_PELANGGARAN,
       sesi: {
         id: sesi.id,
-        status: sesi.status,
+        status,
         // mulaiAt → frontend timer pakai absolute time (mulaiAt + durasi)
         // bukan countdown lokal. Cegah cache localStorage durasi lama.
         mulaiAt: sesi.mulaiAt,
@@ -228,28 +255,21 @@ router.post('/sesi/:sessionId/jawab-batch', async (req, res, next) => {
     // Verifikasi kepemilikan + sesi masih aktif (tolak setelah submit)
     const sesi = await resolveOwnedSesi(req, sessionId);
     if (!sesi) return res.status(404).json({ error: 'Sesi tidak ditemukan atau akses ditolak' });
-    if (sesi.status === 'SELESAI' || sesi.status === 'AUTO_SUBMIT') {
-      return res.status(409).json({ error: 'Ujian sudah selesai, jawaban tidak dapat diubah' });
-    }
+    const terkunci = alasanTerkunci(sesi);
+    if (terkunci) return res.status(409).json({ error: terkunci });
 
     const answers = (req.body?.answers ?? {}) as Record<string, string[]>;
     const textAnswers = (req.body?.textAnswers ?? {}) as Record<string, string>;
-
-    const opsiEntries = Object.entries(answers).filter(
-      ([, ids]) => Array.isArray(ids) && ids.length > 0
-    );
-    const teksEntries = Object.entries(textAnswers).filter(
-      ([, teks]) => typeof teks === 'string' && teks.trim().length > 0
-    );
-
-    if (opsiEntries.length === 0 && teksEntries.length === 0) {
-      return res.json({ success: true, saved: 0 });
+    if (!Object.values(answers).every(daftarId) || !Object.values(textAnswers).every(t => typeof t === 'string')) {
+      return res.status(400).json({ error: 'Format jawaban tidak valid' });
     }
 
-    const allSoalIds = [
-      ...opsiEntries.map(([sid]) => sid),
-      ...teksEntries.map(([sid]) => sid),
-    ];
+    const opsiEntries = Object.entries(answers);
+    const teksEntries = Object.entries(textAnswers).filter(([, teks]) => teks.trim().length > 0);
+
+    // Termasuk soal yang dikosongkan siswa: jawaban lamanya dihapus tanpa pengganti.
+    const allSoalIds = [...new Set([...Object.keys(answers), ...Object.keys(textAnswers)])];
+    if (allSoalIds.length === 0) return res.json({ success: true, saved: 0 });
 
     const opsiData = opsiEntries.flatMap(([soalId, opsiIds]) =>
       (opsiIds as string[]).map((opsiId) => ({
@@ -265,7 +285,9 @@ router.post('/sesi/:sessionId/jawab-batch', async (req, res, next) => {
       prisma.jawaban.deleteMany({
         where: { sesiId: sessionId, soalId: { in: allSoalIds } },
       }),
-      prisma.jawaban.createMany({ data: [...opsiData, ...teksData] }),
+      ...(opsiData.length + teksData.length > 0
+        ? [prisma.jawaban.createMany({ data: [...opsiData, ...teksData] })]
+        : []),
     ]);
 
     res.json({ success: true, saved: opsiData.length + teksData.length });
@@ -277,16 +299,17 @@ router.post('/sesi/:sessionId/jawab', async (req, res, next) => {
     // Verifikasi kepemilikan + sesi masih aktif
     const sesi = await resolveOwnedSesi(req, req.params.sessionId);
     if (!sesi) return res.status(404).json({ error: 'Sesi tidak ditemukan atau akses ditolak' });
-    if (sesi.status === 'SELESAI' || sesi.status === 'AUTO_SUBMIT') {
-      return res.status(409).json({ error: 'Ujian sudah selesai, jawaban tidak dapat diubah' });
+    const terkunci = alasanTerkunci(sesi);
+    if (terkunci) return res.status(409).json({ error: terkunci });
+
+    const { soalId, opsiIds = [] } = req.body ?? {};
+    if (typeof soalId !== 'string' || !soalId || !daftarId(opsiIds)) {
+      return res.status(400).json({ error: 'Format jawaban tidak valid' });
     }
-
-    const { soalId, opsiIds } = req.body;
-    if (!opsiIds || opsiIds.length === 0) return res.json({ success: true }); // No answer selected
-
     await prisma.jawaban.deleteMany({
       where: { sesiId: req.params.sessionId, soalId }
     });
+    if (opsiIds.length === 0) return res.json({ success: true }); // Siswa mengosongkan jawaban
 
     // Strategy 1: insert multiple record if PG_KOMPLEKS, but our model Jawaban has relation per `opsiId`
     // If opsis are multiple, we create multiple Jawaban records
@@ -377,8 +400,9 @@ async function computeAndSaveSubmit(
     });
   }
 
-  await prisma.sesiUjian.update({
-    where: { id: sesi.id },
+  // Syarat status mencegah dua penyelesaian bersamaan saling menimpa.
+  const tersimpan = await prisma.sesiUjian.updateMany({
+    where: { id: sesi.id, status: { notIn: ['SELESAI', 'AUTO_SUBMIT'] } },
     data: {
       status: finalStatus,
       selesaiAt: overrideSelesaiAt ?? new Date(),
@@ -387,6 +411,7 @@ async function computeAndSaveSubmit(
       submitReason: reason || 'manual',
     },
   });
+  if (tersimpan.count === 0) return { ok: false, error: 'Sesi sudah disubmit' as const };
 
   return { ok: true, nilaiAkhir, poinBenar, totalPoin };
 }
@@ -427,8 +452,15 @@ router.post('/sesi/:sessionId/submit', async (req, res, next) => {
     const owned = await resolveOwnedSesi(req, req.params.sessionId);
     if (!owned) return res.status(404).json({ error: 'Sesi tidak ditemukan atau akses ditolak' });
 
-    const reason = (req.query.reason as string) || req.body.reason || 'manual';
-    const result = await computeAndSaveSubmit(req.params.sessionId, reason);
+
+    const diminta = (req.query.reason as string) || req.body?.reason;
+    const terlambat = lewatWaktu(owned.mulaiAt, owned.ujian.durasi);
+    const reason = terlambat ? 'timeout' : ['timeout', 'auto_cheat'].includes(diminta) ? diminta : 'manual';
+    const result = await computeAndSaveSubmit(
+      req.params.sessionId,
+      reason,
+      terlambat ? batasWaktu(owned.mulaiAt, owned.ujian.durasi) ?? undefined : undefined,
+    );
     if (!result.ok) {
       const status = result.error === 'Sesi tidak ditemukan' ? 404 : 400;
       return res.status(status).json({ error: result.error });
@@ -449,21 +481,31 @@ router.post('/sesi/:sessionId/violation', async (req, res, next) => {
     const owned = await resolveOwnedSesi(req, req.params.sessionId);
     if (!owned) return res.status(404).json({ error: 'Sesi tidak ditemukan atau akses ditolak' });
 
-    // Tolak pelanggaran jika sesi sudah selesai — mencegah violation yang
-    // dikirim in-flight saat page navigasi keluar (setelah submit) dari
-    // tersimpan ke DB dan menyebabkan data tidak konsisten.
-    if (owned.status !== 'BERLANGSUNG') {
-      return res.json({ success: true, ignored: true });
+    // Sesi sudah selesai: jangan ubah catatan. Browser diberi tahu supaya keluar dari ujian.
+    if (owned.status !== 'SEDANG_BERLANGSUNG') {
+      return res.json({ success: true, ignored: true, berakhir: owned.status !== 'BELUM_MULAI' });
     }
 
-    const { tipe, pesan } = req.body;
-    await prisma.pelanggaran.create({
-      data: {
-        sesiId: req.params.sessionId,
-        tipe, pesan, timestamp: new Date()
-      }
-    });
-    res.json({ success: true });
+    const { id, tipe, pesan } = req.body ?? {};
+    if (!tipeDikenal(tipe)) return res.status(400).json({ error: 'Jenis pelanggaran tidak dikenal' });
+
+    const data = {
+      sesiId: owned.id,
+      tipe,
+      pesan: String(pesan ?? '').slice(0, 500),
+      timestamp: new Date(),
+    };
+    // Browser memberi id tetap, jadi kiriman ulang saat sinyal buruk tidak dihitung dua kali.
+    if (typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)) {
+      await prisma.pelanggaran.upsert({ where: { id }, create: { id, ...data }, update: {} });
+    } else {
+      await prisma.pelanggaran.create({ data });
+    }
+
+    const jumlah = await hitungPelanggaran(owned.id);
+    const berakhir = jumlah >= BATAS_PELANGGARAN;
+    if (berakhir) await computeAndSaveSubmit(owned.id, 'auto_cheat');
+    res.json({ success: true, jumlah, batas: BATAS_PELANGGARAN, berakhir });
   } catch(error) { next(error); }
 });
 
@@ -483,8 +525,7 @@ router.get('/sesi/:sessionId/hasil', async (req, res, next) => {
             judul: true,
             mataPelajaran: true,
             durasi: true,
-            tampilkanPembahasan: true,
-            tampilkanNilai: true,
+            tanggalSelesai: true,
             soal: {
               orderBy: { nomor: 'asc' },
               include: { opsi: { orderBy: { urutan: 'asc' } } },
@@ -567,6 +608,11 @@ router.get('/sesi/:sessionId/hasil', async (req, res, next) => {
         return jwb?.nilaiUraian != null;
       });
 
+    // Sebelum ujian ditutup, seluruh review ditahan, termasuk jawaban siswa sendiri dan
+    // benar/salah per soal: siswa bernilai 100 sama saja memegang kuncinya.
+    const kunci = await statusKunci(sesi.ujianId, sesi.ujian.tanggalSelesai, sesi.ujian.durasi);
+
+    res.set('Cache-Control', 'private, no-store');
     res.json({
       id: sesi.id,
       status: sesi.status,
@@ -579,9 +625,13 @@ router.get('/sesi/:sessionId/hasil', async (req, res, next) => {
       adaUraian,
       semuaUraianDinilai: adaUraian ? semuaUraianDinilai : null,
       siswa: sesi.siswa,
-      ujian: sesi.ujian,
+      totalPilihan: soalList.filter(s => s.tipe !== 'URAIAN_SINGKAT' && s.tipe !== 'ESAI').length,
+      // Pilih field satu per satu: sesi.ujian memuat soal beserta kuncinya.
+      ujian: { judul: sesi.ujian.judul, mataPelajaran: sesi.ujian.mataPelajaran, durasi: sesi.ujian.durasi },
       pelanggaran: sesi.pelanggaran,
-      jawaban: jawabanDetail
+      kunciTerbuka: kunci.terbuka,
+      kunciDibukaAt: kunci.dibukaAt,
+      jawaban: kunci.terbuka ? jawabanDetail : []
     });
   } catch(error) { next(error); }
 });

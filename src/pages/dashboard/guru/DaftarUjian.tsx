@@ -269,7 +269,7 @@ export default function DaftarUjian() {
         <CardContent>
           {isLoading ? (
             <div className="py-12 flex flex-col items-center justify-center gap-3">
-              <div className="w-6 h-6 border-4 border-primary/30 border-t-blue-600 rounded-full animate-spin" />
+              <div className="w-6 h-6 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
               <p className="text-sm text-on-surface-variant">Memuat data ujian...</p>
             </div>
           ) : errorMsg ? (
@@ -292,7 +292,7 @@ export default function DaftarUjian() {
                     <th className="px-4 py-3 font-semibold text-center">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-bone-200">
                   {filteredList.map((ujian) => {
                     const status = getStatus(ujian);
                     return (

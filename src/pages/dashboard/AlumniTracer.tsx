@@ -28,7 +28,7 @@ const STATUS_OPTIONS = [
 ];
 
 const STATUS_COLOR: Record<string, string> = {
-  BEKERJA: '#3b82f6',
+  BEKERJA: '#1d3869',
   KULIAH: '#22c55e',
   WIRAUSAHA: '#f59e0b',
   TIDAK_DIKETAHUI: '#94a3b8',
@@ -447,7 +447,7 @@ export default function AlumniTracer() {
                   <XAxis dataKey="tahun" tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                   <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '8px', border: 'none' }} />
-                  <Bar dataKey="jumlah" name="Jumlah" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="jumlah" name="Jumlah" fill="#1d3869" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </CardContent>
@@ -544,7 +544,7 @@ export default function AlumniTracer() {
                         checked={allOnPageSelected}
                         onChange={toggleSelectAll}
                         aria-label="Pilih semua alumni di halaman"
-                        className="w-4 h-4 cursor-pointer accent-blue-600"
+                        className="w-4 h-4 cursor-pointer accent-primary"
                       />
                     </th>
                     <th className="px-4 py-3 font-semibold w-10"></th>
@@ -556,7 +556,7 @@ export default function AlumniTracer() {
                     <th className="px-4 py-3 font-semibold text-center">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-bone-200">
                   {paginatedAlumni.map(al => (
                     <React.Fragment key={al.id}>
                       <tr className={`hover:bg-surface-container-low/60 transition-colors ${selectedIds.has(al.id) ? 'bg-primary-container/15/40' : ''}`}>
@@ -566,7 +566,7 @@ export default function AlumniTracer() {
                             checked={selectedIds.has(al.id)}
                             onChange={() => toggleSelectOne(al.id)}
                             aria-label={`Pilih ${al.nama}`}
-                            className="w-4 h-4 cursor-pointer accent-blue-600"
+                            className="w-4 h-4 cursor-pointer accent-primary"
                           />
                         </td>
                         <td className="px-4 py-3">

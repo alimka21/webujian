@@ -1,151 +1,150 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  GraduationCap, Facebook, Instagram, Twitter, Youtube, Music2,
-  MapPin, Mail, Phone, MessageCircle,
+  Facebook, Instagram, Twitter, Youtube, Music2,
+  MapPin, Mail, Phone,
 } from 'lucide-react';
 import { useSiteConfig } from '../hooks/useSiteConfig';
+import { Lambang } from './IkonSmk';
+
+const QUICK_LINKS = [
+  { to: '/berita',        label: 'Berita' },
+  { to: '/#jurusan',      label: 'Jurusan' },
+  { to: '/alumni/daftar', label: 'Daftar Alumni' },
+  { to: '/login',         label: 'Masuk Portal' },
+];
 
 const DEFAULT_TAGLINE = 'Pusat pendidikan terdepan yang mendidik generasi berprestasi.';
 
 export default function SiteFooter() {
   const rawCfg = useSiteConfig();
-  // Apply default kalau tagline kosong supaya footer tidak terlihat janggal.
-  const cfg = { ...rawCfg, tagline: rawCfg.tagline?.trim() ? rawCfg.tagline : DEFAULT_TAGLINE };
+  const cfg = { ...rawCfg, tagline: rawCfg.tagline?.trim() || DEFAULT_TAGLINE };
+  const namaSekolah = cfg.namaSekolah || 'Portal Sekolah';
 
   const socials = [
-    { url: cfg.facebook,  label: 'Facebook',  Icon: Facebook },
-    { url: cfg.instagram, label: 'Instagram', Icon: Instagram },
+    { url: cfg.facebook,  label: 'Facebook',    Icon: Facebook },
+    { url: cfg.instagram, label: 'Instagram',   Icon: Instagram },
     { url: cfg.twitter,   label: 'Twitter / X', Icon: Twitter },
-    { url: cfg.youtube,   label: 'YouTube',   Icon: Youtube },
-    { url: cfg.tiktok,    label: 'TikTok',    Icon: Music2 },
+    { url: cfg.youtube,   label: 'YouTube',     Icon: Youtube },
+    { url: cfg.tiktok,    label: 'TikTok',      Icon: Music2 },
   ].filter(s => s.url && s.url.trim() !== '');
 
-  const namaSekolah = cfg.namaSekolah || 'Portal Sekolah';
-  const adaKontak = !!(cfg.alamat || cfg.email || cfg.telepon || cfg.whatsapp);
-
   return (
-    <footer id="kontak" className="relative overflow-hidden bg-[#0b1535] text-white/80">
-      <div className="absolute inset-0 bg-grid-light opacity-50 [mask-image:linear-gradient(to_bottom,black,transparent_60%)]" aria-hidden="true" />
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-8">
-        <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-[1.3fr_0.8fr_1fr_1.2fr]">
-          {/* Identitas sekolah */}
-          <div className="space-y-5">
-            <div className="flex items-center gap-3">
-              {cfg.logoUrl ? (
-                <img src={cfg.logoUrl} alt="" className="w-11 h-11 rounded-xl object-contain bg-white p-1" />
-              ) : (
-                <span className="w-11 h-11 rounded-xl bg-white/10 ring-1 ring-white/15 text-tertiary-fixed flex items-center justify-center">
-                  <GraduationCap className="w-6 h-6" />
+    <footer className="relative overflow-hidden bg-ink font-body text-bone-100">
+      <div className="bg-kawung pointer-events-none absolute inset-0 text-white opacity-[0.03]" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10 px-6 py-14 max-w-7xl mx-auto relative">
+
+        {/* Kolom 1: Brand */}
+        <div className="space-y-6 lg:col-span-5">
+          <div className="flex items-center gap-2.5">
+            <Lambang logoUrl={cfg.logoUrl} nama={namaSekolah} className="h-11 w-11" />
+            <div className="flex flex-col">
+              <span className="font-display font-extrabold text-lg leading-tight text-white">{namaSekolah}</span>
+              {cfg.jenjang && (
+                <span className="text-[10px] font-bold uppercase tracking-wider text-bone-100/70">
+                  Jenjang {cfg.jenjang}
                 </span>
               )}
-              <div>
-                <p className="font-display font-bold text-lg text-white leading-tight">{namaSekolah}</p>
-                {cfg.jenjang && (
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">Jenjang {cfg.jenjang}</p>
-                )}
-              </div>
             </div>
-            <p className="text-sm leading-relaxed text-white/65 max-w-sm">{cfg.tagline}</p>
-            {socials.length > 0 && (
-              <div className="flex gap-2">
-                {socials.map(({ url, label, Icon }) => (
-                  <a
-                    key={label}
-                    href={url ?? '#'}
-                    target="_blank" rel="noopener noreferrer"
-                    className="w-10 h-10 rounded-full bg-white/8 ring-1 ring-white/10 hover:bg-tertiary-fixed hover:text-on-tertiary-fixed text-white flex items-center justify-center transition-colors"
-                    aria-label={label}
-                    title={label}
-                  >
-                    <Icon className="w-4 h-4" />
-                  </a>
-                ))}
-              </div>
-            )}
           </div>
 
-          {/* Tautan cepat */}
-          <div>
-            <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-white mb-5">Tautan</h4>
-            <ul className="space-y-3 text-sm">
-              {[
-                { to: '/', label: 'Beranda' },
-                { to: '/berita', label: 'Berita & Pengumuman' },
-                { to: '/alumni/daftar', label: 'Daftar Alumni' },
-                { to: '/login', label: 'Masuk Portal' },
-              ].map(l => (
-                <li key={l.to}>
-                  <Link to={l.to} className="hover:text-tertiary-fixed transition-colors">{l.label}</Link>
-                </li>
+          {cfg.tagline && (
+            <p className="text-sm text-bone-100/70 leading-relaxed">{cfg.tagline}</p>
+          )}
+
+          {socials.length > 0 && (
+            <div className="flex gap-3 flex-wrap">
+              {socials.map(({ url, label, Icon }) => (
+                <a
+                  key={label}
+                  href={url ?? '#'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={label}
+                  title={label}
+                  className="w-10 h-10 rounded-xl bg-bone-100/10 border border-bone-100/10 flex items-center justify-center hover:bg-navy-700 hover:border-navy-700 transition-colors"
+                >
+                  <Icon className="w-4 h-4" />
+                </a>
               ))}
-            </ul>
-          </div>
-
-          {/* Kontak */}
-          <div>
-            <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-white mb-5">Hubungi Kami</h4>
-            {adaKontak ? (
-              <ul className="space-y-3.5 text-sm">
-                {cfg.alamat && (
-                  <li className="flex items-start gap-3">
-                    <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-tertiary-fixed" />
-                    <span className="whitespace-pre-wrap">{cfg.alamat}</span>
-                  </li>
-                )}
-                {cfg.email && (
-                  <li className="flex items-center gap-3">
-                    <Mail className="w-4 h-4 shrink-0 text-tertiary-fixed" />
-                    <a href={`mailto:${cfg.email}`} className="hover:text-tertiary-fixed transition-colors break-all">{cfg.email}</a>
-                  </li>
-                )}
-                {cfg.telepon && (
-                  <li className="flex items-center gap-3">
-                    <Phone className="w-4 h-4 shrink-0 text-tertiary-fixed" />
-                    <a href={`tel:${cfg.telepon.replace(/[^\d+]/g, '')}`} className="hover:text-tertiary-fixed transition-colors">{cfg.telepon}</a>
-                  </li>
-                )}
-                {cfg.whatsapp && (
-                  <li className="flex items-center gap-3">
-                    <MessageCircle className="w-4 h-4 shrink-0 text-tertiary-fixed" />
-                    <a
-                      href={`https://wa.me/${cfg.whatsapp.replace(/[^\d]/g, '')}`}
-                      target="_blank" rel="noopener noreferrer"
-                      className="hover:text-tertiary-fixed transition-colors"
-                    >
-                      WhatsApp {cfg.whatsapp}
-                    </a>
-                  </li>
-                )}
-              </ul>
-            ) : (
-              <p className="text-sm text-white/50">Informasi kontak belum diatur.</p>
-            )}
-          </div>
-
-          {/* Peta lokasi — hanya muncul kalau admin sudah set mapsEmbedUrl */}
-          {cfg.mapsEmbedUrl && (
-            <div>
-              <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-white mb-5">Lokasi</h4>
-              <div className="rounded-2xl overflow-hidden ring-1 ring-white/15">
-                <iframe
-                  src={cfg.mapsEmbedUrl}
-                  className="w-full h-44"
-                  style={{ border: 0 }}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                  title={`Lokasi ${namaSekolah}`}
-                />
-              </div>
+              {cfg.email && (
+                <a
+                  href={`mailto:${cfg.email}`}
+                  aria-label="Email"
+                  className="w-10 h-10 rounded-xl bg-bone-100/10 border border-bone-100/10 flex items-center justify-center hover:bg-navy-700 hover:border-navy-700 transition-colors"
+                >
+                  <Mail className="w-4 h-4" />
+                </a>
+              )}
             </div>
           )}
         </div>
 
-        <div className="mt-14 pt-6 border-t border-white/10 flex flex-col sm:flex-row justify-between items-center gap-3 text-sm text-white/50">
-          <p>&copy; {new Date().getFullYear()} {namaSekolah}. Semua hak dilindungi.</p>
-          <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="hover:text-white transition-colors">
-            Kembali ke atas ↑
-          </button>
+        {/* Kolom 2: Tautan Cepat */}
+        <div className="space-y-6 lg:col-span-3">
+          <h4 className="font-display text-sm font-bold uppercase tracking-wider text-white">Tautan Cepat</h4>
+          <ul className="space-y-3 text-sm text-bone-100/70">
+            {QUICK_LINKS.map(l => (
+              <li key={l.to}>
+                <Link to={l.to} className="hover:text-white transition-colors">{l.label}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Kolom 3: Hubungi Kami */}
+        <div className="space-y-6 lg:col-span-4">
+          <h4 className="font-display text-sm font-bold uppercase tracking-wider text-white">Hubungi Kami</h4>
+          <div className="space-y-5 text-sm text-bone-100/80">
+            {cfg.alamat && (
+              <div className="flex items-start gap-4">
+                <MapPin className="w-4 h-4 text-bone-300 shrink-0 mt-0.5" />
+                <span className="leading-relaxed whitespace-pre-wrap">{cfg.alamat}</span>
+              </div>
+            )}
+            {cfg.telepon && (
+              <div className="flex items-center gap-4">
+                <Phone className="w-4 h-4 text-bone-300 shrink-0" />
+                <a href={`tel:${cfg.telepon.replace(/[^\d+]/g, '')}`} className="hover:text-white transition-colors">
+                  {cfg.telepon}
+                </a>
+              </div>
+            )}
+            {cfg.email && (
+              <div className="flex items-center gap-4">
+                <Mail className="w-4 h-4 text-bone-300 shrink-0" />
+                <a href={`mailto:${cfg.email}`} className="hover:text-white transition-colors break-all">
+                  {cfg.email}
+                </a>
+              </div>
+            )}
+            {cfg.whatsapp && (
+              <div className="flex items-center gap-4">
+                <Phone className="w-4 h-4 text-bone-300 shrink-0" />
+                <a
+                  href={`https://wa.me/${cfg.whatsapp.replace(/[^\d]/g, '')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-white transition-colors"
+                >
+                  WhatsApp: {cfg.whatsapp}
+                </a>
+              </div>
+            )}
+            {!cfg.alamat && !cfg.telepon && !cfg.email && !cfg.whatsapp && (
+              <p className="text-bone-100/40 italic">Belum ada informasi kontak.</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom bar */}
+      <div className="relative max-w-7xl mx-auto px-6 py-6 border-t border-white/10">
+        <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+          <p className="text-sm text-bone-100/60">
+            &copy; {new Date().getFullYear()} {namaSekolah}. Semua hak dilindungi.
+          </p>
+          <p className="text-sm text-bone-100/60">Website resmi {namaSekolah}</p>
         </div>
       </div>
     </footer>

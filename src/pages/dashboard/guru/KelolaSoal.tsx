@@ -241,7 +241,7 @@ export default function KelolaSoal() {
   if (isLoading && !ujian) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] gap-3">
-        <div className="w-8 h-8 border-4 border-primary/30 border-t-blue-600 rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
         <p className="text-sm text-on-surface-variant">Memuat data soal...</p>
       </div>
     );
@@ -375,7 +375,7 @@ export default function KelolaSoal() {
       </div>
 
       {isEditing ? (
-        <Card className="border-primary/30 shadow-md shadow-blue-500/5">
+        <Card className="border-primary/30 shadow-md shadow-primary/5">
           <CardHeader className="bg-primary-container/15/50 border-b border-primary/20 pb-4">
             <CardTitle>{editingId ? 'Edit Soal' : 'Soal Baru'}</CardTitle>
             <CardDescription>Pilih tipe soal dan lengkapi pertanyaan serta opsi jawaban.</CardDescription>
@@ -411,7 +411,7 @@ export default function KelolaSoal() {
                 value={formData.teks}
                 onChange={e => setFormData({ ...formData, teks: e.target.value })}
                 autoFocus
-                className="w-full min-h-[120px] p-3 rounded-md border border-outline-variant bg-transparent text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-600 resize-y"
+                className="w-full min-h-[120px] p-3 rounded-md border border-outline-variant bg-transparent text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary resize-y"
                 placeholder="Tuliskan pertanyaan di sini..."
               />
             </div>

@@ -1,258 +1,273 @@
 import React, { useState } from 'react';
-import { useNavigate, useLocation, Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthStore, Role } from '../store/authStore';
-import { Button } from '../components/ui/button';
-import { Input, Label } from '../components/ui/input';
-import {
-  Eye, EyeOff, AlertTriangle, GraduationCap, ArrowLeft,
-  Shield, ClipboardList, BookOpen, CheckCircle2, Loader2,
-} from 'lucide-react';
-import { cn } from '../lib/utils';
+import { ArrowRight, ArrowLeft, Eye, EyeOff, Shield, GraduationCap, User, Loader2, AlertCircle } from 'lucide-react';
+import HeroIlustrasi from '../components/HeroIlustrasi';
+import { Lambang } from '../components/IkonSmk';
 import { useSiteConfig } from '../hooks/useSiteConfig';
 
 interface RoleOption {
   value: Role;
   label: string;
-  icon: React.ElementType;
+  Icon: React.ElementType;
+  idLabel: string;
+  idPlaceholder: string;
+  idType: 'email' | 'text';
+  idInputMode?: 'numeric' | 'email';
 }
 
-const ROLE_OPTIONS: RoleOption[] = [
-  { value: 'SUPER_ADMIN', label: 'Admin', icon: Shield },
-  { value: 'GURU',        label: 'Guru',  icon: ClipboardList },
-  { value: 'SISWA',       label: 'Siswa', icon: BookOpen },
+const ROLES: RoleOption[] = [
+  {
+    value: 'SUPER_ADMIN',
+    label: 'Admin',
+    Icon: Shield,
+    idLabel: 'Alamat Email',
+    idPlaceholder: 'Contoh: admin@sekolah.sch.id',
+    idType: 'email',
+    idInputMode: 'email',
+  },
+  {
+    value: 'GURU',
+    label: 'Guru',
+    Icon: GraduationCap,
+    idLabel: 'Alamat Email',
+    idPlaceholder: 'Contoh: guru@sekolah.sch.id',
+    idType: 'email',
+    idInputMode: 'email',
+  },
+  {
+    value: 'SISWA',
+    label: 'Siswa',
+    Icon: User,
+    idLabel: 'Nomor Induk Siswa (NIS)',
+    idPlaceholder: 'Contoh: 20250001',
+    idType: 'text',
+    idInputMode: 'numeric',
+  },
 ];
 
-const roleLabel = (role: Role) => ROLE_OPTIONS.find(r => r.value === role)?.label ?? 'Sistem';
-
 export default function LoginPage() {
+  // Peran awal bisa dipilih dari tautan: /login?role=GURU
   const [searchParams] = useSearchParams();
-  // Role awal bisa dipilih dari link landing page: /login?role=GURU
-  const roleParam = searchParams.get('role') as Role | null;
-  const [role, setRole] = useState<Role>(
-    roleParam && ROLE_OPTIONS.some(r => r.value === roleParam) ? roleParam : 'SISWA'
-  );
+  const [role, setRole] = useState<Role>(() => ROLES.find(r => r.value === searchParams.get('role'))?.value ?? 'SISWA');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [fieldError, setFieldError] = useState<{ identifier?: string; password?: string }>({});
 
-  const navigate = useNavigate();
-  const location = useLocation();
+  const navigate  = useNavigate();
+  const location  = useLocation();
   const { login, isLoading } = useAuthStore();
-  const siteConfig = useSiteConfig();
-  const schoolName = siteConfig.namaSekolah || 'Portal Sekolah';
+  const cfg = useSiteConfig();
+  const schoolName = cfg.namaSekolah || 'Portal Sekolah';
+
+  const roleOpt = ROLES.find(r => r.value === role)!;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
-    if (!identifier.trim() || !password.trim()) {
-      setErrorMsg('Semua field wajib diisi');
-      return;
-    }
-
-    if ((role === 'GURU' || role === 'SUPER_ADMIN') && !identifier.includes('@')) {
-      setErrorMsg('Format email tidak valid');
-      return;
-    }
+    const salah: typeof fieldError = {};
+    if (!identifier.trim()) salah.identifier = `${roleOpt.idLabel} wajib diisi`;
+    else if (role !== 'SISWA' && !identifier.includes('@')) salah.identifier = 'Format email tidak valid';
+    if (!password.trim()) salah.password = 'Kata sandi wajib diisi';
+    setFieldError(salah);
+    if (salah.identifier || salah.password) return;
 
     try {
       await login(identifier, password, role);
-
       const from = location.state?.from?.pathname;
       if (from) {
         navigate(from, { replace: true });
       } else {
-        const defaultDash: Record<Role, string> = {
+        const dash: Record<Role, string> = {
           SUPER_ADMIN: '/dashboard/admin',
-          GURU: '/dashboard/guru',
-          SISWA: '/dashboard/siswa',
+          GURU:        '/dashboard/guru',
+          SISWA:       '/dashboard/siswa',
         };
-        navigate(defaultDash[role], { replace: true });
+        navigate(dash[role], { replace: true });
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Login gagal, periksa kredensial Anda');
     }
   };
 
-  const identifierLabel = role === 'SISWA' ? 'Nomor Induk Siswa (NIS)' : 'Alamat Email';
-  const identifierPlaceholder = role === 'SISWA' ? 'Contoh: 20250001' : 'Contoh: email@sekolah.sch.id';
-
-  const heroImage = siteConfig.heroImageUrl || siteConfig.profilImageUrl;
-
   return (
-    <div className="min-h-screen bg-background grid lg:grid-cols-[1fr_1.05fr]">
-      {/* Panel kiri — identitas sekolah (desktop) */}
-      <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-primary text-on-primary p-12 xl:p-16">
-        {heroImage && (
-          <img src={heroImage} alt="" className="absolute inset-0 w-full h-full object-cover opacity-20" aria-hidden="true" />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-br from-primary via-primary/95 to-primary-container/90" aria-hidden="true" />
-        <div className="absolute inset-0 bg-grid-light [mask-image:radial-gradient(ellipse_at_top_left,black,transparent_70%)]" aria-hidden="true" />
-        <div className="absolute -bottom-40 -right-40 w-[30rem] h-[30rem] rounded-full bg-secondary/45 blur-3xl" aria-hidden="true" />
+    <div className="grid min-h-screen bg-bone-50 font-body text-ink/80 antialiased selection:bg-navy-200 selection:text-ink lg:grid-cols-2">
 
-        <Link to="/" className="relative flex items-center gap-3 w-fit">
-          {siteConfig.logoUrl ? (
-            <img src={siteConfig.logoUrl} alt="" className="w-11 h-11 rounded-xl object-contain bg-white p-1" />
-          ) : (
-            <span className="w-11 h-11 rounded-xl bg-white/15 ring-1 ring-white/25 flex items-center justify-center">
-              <GraduationCap className="w-6 h-6" />
-            </span>
-          )}
-          <span className="font-display font-bold text-lg">{schoolName}</span>
+      {/* ── Panel branding: pita atas di ponsel, separuh layar di desktop ── */}
+      <aside className="relative isolate flex h-72 flex-col overflow-hidden bg-navy-950 p-6 text-white lg:sticky lg:top-0 lg:h-screen lg:p-12 xl:p-16">
+        <div className="absolute inset-0 -z-10 bg-gradient-to-br from-navy-700 via-navy-900 to-navy-950" />
+        <div className="bg-kawung absolute inset-0 -z-10 text-white opacity-[0.05]" />
+        <HeroIlustrasi className="absolute inset-x-0 bottom-0 -z-10 h-56 w-full lg:h-[44%]" />
+
+        <Link to="/" className="flex w-fit max-w-full items-center gap-3">
+          <Lambang logoUrl={cfg.logoUrl} nama={schoolName} className="h-11 w-11 ring-2 ring-white/20" />
+          <span className="min-w-0">
+            <span className="block truncate font-display text-lg font-extrabold leading-tight tracking-tight">{schoolName}</span>
+            <span className="block text-xs text-bone-100/70">Portal Akademik</span>
+          </span>
         </Link>
 
-        <div className="relative max-w-md">
-          <h2 className="font-display text-4xl xl:text-5xl font-extrabold leading-[1.1] tracking-tight">
-            Satu portal untuk seluruh kegiatan akademik.
+        <div className="mt-12 hidden max-w-lg lg:block xl:mt-16">
+          <h2 className="font-display text-4xl font-extrabold leading-tight tracking-tight xl:text-5xl">
+            Selamat datang di
+            <span className="block text-bone-300">Portal Akademik</span>
           </h2>
-          <ul className="mt-8 space-y-4">
-            {['Ujian online dengan timer & anti-cheat', 'Presensi digital dan rekap per semester', 'Rekap nilai siap unduh Excel'].map(t => (
-              <li key={t} className="flex items-center gap-3 text-on-primary/85">
-                <CheckCircle2 className="w-5 h-5 text-tertiary-fixed shrink-0" />
-                {t}
-              </li>
-            ))}
-          </ul>
+          <p className="mt-4 text-lg leading-relaxed text-bone-100/85">
+            Satu akun untuk ujian online, nilai, presensi, dan informasi sekolah.
+          </p>
         </div>
-
-        <p className="relative text-sm text-on-primary/60">&copy; {new Date().getFullYear()} {schoolName}</p>
       </aside>
 
-      {/* Panel kanan — form */}
-      <main className="flex flex-col min-h-screen px-4 sm:px-8 py-8">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-on-surface-variant hover:text-primary transition-colors w-fit">
-          <ArrowLeft className="w-4 h-4" /> Kembali ke Beranda
-        </Link>
+      {/* ── Kolom form ── */}
+      <div className="flex flex-col items-center px-4 pb-10 lg:justify-center lg:p-12">
+      <main className="relative z-10 -mt-14 flex w-full max-w-[460px] flex-col lg:mt-0">
 
-        <div className="flex-1 flex items-center justify-center py-10">
-          <div className="w-full max-w-md">
-            {/* Identitas (mobile) */}
-            <div className="lg:hidden flex items-center gap-3 mb-8">
-              {siteConfig.logoUrl ? (
-                <img src={siteConfig.logoUrl} alt="" className="w-12 h-12 rounded-xl object-contain bg-surface-container-lowest ring-1 ring-outline-variant p-1" />
-              ) : (
-                <span className="w-12 h-12 rounded-xl bg-primary text-on-primary flex items-center justify-center">
-                  <GraduationCap className="w-6 h-6" />
-                </span>
-              )}
-              <span className="font-display font-bold text-lg text-primary">{schoolName}</span>
+        {/* ── Login card ── */}
+        <section className="w-full rounded-3xl bg-white p-6 shadow-xl shadow-ink/10 ring-1 ring-bone-200 md:p-9">
+          <div className="mb-7">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">Masuk ke akun Anda</h1>
+            <p className="mt-2 text-ink/60">Pilih peran, lalu masukkan data login Anda.</p>
+          </div>
+
+          {/* Role selector — segmented control */}
+          <div className="mb-7">
+            <span className="block text-sm font-semibold text-on-surface mb-2.5">Masuk sebagai</span>
+            <div className="grid grid-cols-3 gap-1 p-1 bg-bone-100 rounded-2xl" role="group" aria-label="Pilih peran">
+              {ROLES.map(({ value, label, Icon }) => {
+                const active = role === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => { setRole(value); setIdentifier(''); setErrorMsg(''); setFieldError({}); }}
+                    disabled={isLoading}
+                    aria-pressed={active}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-2 rounded-xl text-sm font-semibold transition-all duration-200 ${
+                      active
+                        ? 'bg-navy-700 text-white shadow-sm'
+                        : 'text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Error banner */}
+          {errorMsg && (
+            <div role="alert" className="mb-5 flex items-start gap-2.5 rounded-xl border border-error/20 bg-error-container/60 px-4 py-3 text-sm text-on-error-container font-medium">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {/* Form */}
+          <form onSubmit={handleLogin} noValidate className="space-y-5">
+
+            {/* Identifier */}
+            <div className="space-y-2">
+              <label htmlFor="identifier" className="block text-sm font-semibold text-on-surface">
+                {roleOpt.idLabel}
+              </label>
+              <input
+                id="identifier"
+                type={roleOpt.idType}
+                inputMode={roleOpt.idInputMode}
+                placeholder={roleOpt.idPlaceholder}
+                value={identifier}
+                onChange={e => { setIdentifier(e.target.value); setFieldError(f => ({ ...f, identifier: undefined })); }}
+                disabled={isLoading}
+                autoComplete={role === 'SISWA' ? 'username' : 'email'}
+                aria-invalid={!!fieldError.identifier}
+                aria-describedby={fieldError.identifier ? 'identifier-error' : undefined}
+                className={`w-full px-4 py-3 bg-white rounded-xl border focus:ring-4 transition-all outline-none text-base ${fieldError.identifier ? 'border-error focus:ring-error/10' : 'border-bone-300 focus:border-navy-700 focus:ring-navy-700/10'}`}
+              />
+              {fieldError.identifier && <p id="identifier-error" className="text-sm text-error">{fieldError.identifier}</p>}
             </div>
 
-            <h1 className="font-display text-3xl font-extrabold tracking-tight text-on-surface">Selamat datang</h1>
-            <p className="mt-2 text-on-surface-variant">Masuk ke Portal Akademik untuk melanjutkan.</p>
-
-            {/* Error banner */}
-            {errorMsg && (
-              <div
-                role="alert"
-                className="mt-6 flex items-start gap-2 rounded-xl border border-error/20 bg-error-container px-3.5 py-3 text-sm text-error font-medium"
-              >
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{errorMsg}</span>
+            {/* Password */}
+            <div className="space-y-2">
+              <div className="flex justify-between items-end">
+                <label htmlFor="password" className="text-sm font-semibold text-on-surface">
+                  Kata Sandi
+                </label>
+                <button
+                  type="button"
+                  onClick={() => toast.info('Silakan hubungi administrator sekolah untuk reset password')}
+                  className="text-sm font-semibold text-primary hover:underline decoration-2 transition-all"
+                >
+                  Lupa sandi?
+                </button>
               </div>
-            )}
-
-            <form onSubmit={handleLogin} className="mt-8 space-y-5">
-              {/* Pilih peran — segmented control */}
-              <div className="space-y-2">
-                <Label>Masuk sebagai</Label>
-                <div className="grid grid-cols-3 gap-1 rounded-2xl bg-surface-container p-1" role="radiogroup" aria-label="Pilih peran">
-                  {ROLE_OPTIONS.map(({ value, label, icon: Icon }) => {
-                    const active = role === value;
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() => { setRole(value); setErrorMsg(''); }}
-                        disabled={isLoading}
-                        className={cn(
-                          'flex items-center justify-center gap-2 rounded-xl h-11 text-sm font-semibold transition-all',
-                          active ? 'bg-surface-container-lowest text-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface'
-                        )}
-                      >
-                        <Icon className="w-4 h-4" />
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Identifier */}
-              <div className="space-y-1.5">
-                <Label htmlFor="identifier">{identifierLabel}</Label>
-                <Input
-                  id="identifier"
-                  type={role === 'SISWA' ? 'text' : 'email'}
-                  // Soft keyboard angka di mobile untuk siswa (NIS).
-                  // Tetap type=text supaya leading zero NIS tidak ke-strip
-                  // dan tidak ada spinner number bawaan browser.
-                  inputMode={role === 'SISWA' ? 'numeric' : 'email'}
-                  pattern={role === 'SISWA' ? '[0-9]*' : undefined}
-                  placeholder={identifierPlaceholder}
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Masukkan sandi..."
+                  value={password}
+                  onChange={e => { setPassword(e.target.value); setFieldError(f => ({ ...f, password: undefined })); }}
                   disabled={isLoading}
-                  autoComplete={role === 'SISWA' ? 'username' : 'email'}
-                  className="h-12 rounded-xl text-base"
+                  autoComplete="current-password"
+                  aria-invalid={!!fieldError.password}
+                  aria-describedby={fieldError.password ? 'password-error' : undefined}
+                  className={`w-full px-4 py-3 pr-12 bg-white rounded-xl border focus:ring-4 transition-all outline-none text-base ${fieldError.password ? 'border-error focus:ring-error/10' : 'border-bone-300 focus:border-navy-700 focus:ring-navy-700/10'}`}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(v => !v)}
+                  disabled={isLoading}
+                  aria-label={showPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-primary transition-colors p-1"
+                >
+                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                </button>
               </div>
+              {fieldError.password && <p id="password-error" className="text-sm text-error">{fieldError.password}</p>}
+            </div>
 
-              {/* Password */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between items-center">
-                  <Label htmlFor="password">Kata Sandi</Label>
-                  <button
-                    type="button"
-                    onClick={() => toast.info('Silakan hubungi administrator sekolah untuk reset password')}
-                    className="text-xs text-primary hover:underline font-medium"
-                  >
-                    Lupa sandi?
-                  </button>
-                </div>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Masukkan sandi"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    disabled={isLoading}
-                    className="h-12 rounded-xl text-base pr-12"
-                    autoComplete="current-password"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container"
-                    disabled={isLoading}
-                    aria-label={showPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
-                  >
-                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                  </button>
-                </div>
-              </div>
-
+            {/* Submit */}
+            <div className="pt-2">
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-on-primary h-12 font-semibold hover:bg-primary-container disabled:opacity-60 disabled:cursor-not-allowed transition-colors active:translate-y-px"
+                className="w-full bg-primary text-white font-semibold py-3.5 rounded-full shadow-lg shadow-navy-900/20 hover:bg-primary-container active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-2 group disabled:opacity-70 disabled:cursor-not-allowed"
               >
-                {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-                {isLoading ? 'Memproses...' : `Masuk sebagai ${roleLabel(role)}`}
+                {isLoading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>Memproses...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Masuk sebagai {roleOpt.label}</span>
+                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  </>
+                )}
               </button>
-            </form>
+            </div>
+          </form>
+        </section>
 
-            <p className="mt-8 text-sm text-on-surface-variant text-center">
-              Alumni? <Link to="/alumni/daftar" className="font-semibold text-primary hover:underline">Daftar di tracer alumni</Link>
-            </p>
-          </div>
-        </div>
+        {/* Footer */}
+        <footer className="mt-8 flex justify-center">
+          <Link
+            to="/"
+            className="flex items-center gap-2 text-sm text-on-surface-variant font-medium hover:text-primary transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Kembali ke Beranda
+          </Link>
+        </footer>
+
       </main>
+      </div>
     </div>
   );
 }

@@ -638,7 +638,7 @@ export default function ManageUsers() {
                         <th className="px-4 py-3 font-semibold text-center">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-bone-200">
                       {paginatedSiswa.map(u => (
                         <tr key={u.id} className={`hover:bg-surface-container-low/50 transition-colors ${selectedSiswaIds.has(u.id) ? 'bg-primary-container/10' : ''}`}>
                           <td className="px-4 py-3">
@@ -732,7 +732,7 @@ export default function ManageUsers() {
                         <th className="px-4 py-3 font-semibold text-center">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-bone-200">
                       {paginatedGuru.map(u => (
                         <tr key={u.id} className="hover:bg-surface-container-low/50 transition-colors">
                           <td className="px-4 py-3 font-mono text-xs text-on-surface-variant">{u.guru?.nip || '-'}</td>
@@ -813,7 +813,7 @@ export default function ManageUsers() {
                         <th className="px-4 py-3 font-semibold text-center">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-bone-200">
                       {paginatedKelas.map(k => {
                         const guruPengajar = (k as any).guruKelas ?? [];
                         const totalPengajar = guruPengajar.length + 1; // +1 wali kelas

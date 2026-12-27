@@ -34,5 +34,13 @@
 - `src/hooks/useExamTimer.ts`
 - `src/pages/exam/TakeExam.tsx`
 - `server/routes/siswa.ts` → endpoint violation
+
 ---
----
+
+## Penghitungan di Server
+
+- Server yang menghitung pelanggaran dan mengakhiri ujian pada pelanggaran ke-3 (`server/lib/pelanggaranUjian.ts`).
+- Pindah tab, keluar layar penuh, dan fokus hilang dalam satu kejadian dihitung satu kali.
+- `PINTASAN_DIBLOKIR` dan `MASUK_ULANG` hanya dicatat, tidak dihitung.
+- Setiap laporan punya id tetap, jadi kiriman ulang saat sinyal buruk tidak dihitung dua kali.
+- File terkait lain: `src/lib/layarUjian.ts`, `src/lib/pelanggaranUjian.ts`, `src/hooks/useSatuTab.ts`.

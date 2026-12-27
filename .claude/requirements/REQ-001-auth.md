@@ -59,3 +59,9 @@ GET  /api/auth/me       → data user saat ini
 - Token di-attach via header `Authorization: Bearer <token>`
 - Logout: hapus localStorage + DELETE session dari DB
 - Session expired → redirect ke /login dengan `state.from` untuk redirect balik
+
+---
+
+## Pembatas Percobaan Login
+
+Dihitung per role + email/NIS, bukan per IP, supaya siswa yang berbagi satu jaringan sekolah tidak saling mengunci.

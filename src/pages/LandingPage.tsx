@@ -1,538 +1,393 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
-  GraduationCap, ArrowRight, ArrowUpRight, FileText, CalendarCheck, ClipboardList,
-  Newspaper, ShieldCheck, Users, Briefcase, BookOpen, Calendar,
-  Target, Compass, Lightbulb, Quote, User as UserIcon, Building2, Sparkles,
+  ArrowRight, BadgeCheck, BookOpen, Briefcase, Building2, Calendar, CalendarCheck, Car, ChevronDown,
+  ClipboardList, Compass, Cpu, Eye, FileText, Fish, GraduationCap, Lightbulb, LogIn, Mail, MapPin,
+  Newspaper, Phone, ShieldCheck, Target, Users, Wrench,
 } from 'lucide-react';
-import SiteFooter from '../components/SiteFooter';
-import PublicNavbar from '../components/layout/PublicNavbar';
+import HeroIlustrasi from '../components/HeroIlustrasi';
+import KartuBerita, { type BeritaRingkas } from '../components/KartuBerita';
+import PublicLayout, { Kosong } from '../components/PublicLayout';
+import { Lambang } from '../components/IkonSmk';
+import { JURUSAN, KartuJurusan } from '../components/Jurusan';
 import { Reveal } from '../components/ui/Reveal';
 import api from '../lib/api';
-import { useSiteConfig, isSiteConfigLoaded } from '../hooks/useSiteConfig';
-import { cn } from '../lib/utils';
+import { isSiteConfigLoaded, useSiteConfig } from '../hooks/useSiteConfig';
 
-// Whitelist nama ikon Lucide yg boleh dipilih admin untuk fitur unggulan
+// Ikon yang boleh dipilih admin untuk fitur unggulan, sinkron dengan FITUR_ICON_KEYS di SiteSettings.tsx
 const FITUR_ICON_MAP: Record<string, React.ElementType> = {
-  FileText, CalendarCheck, GraduationCap, ClipboardList, Newspaper,
-  ShieldCheck, Users, BookOpen, Briefcase, Target, Compass, Lightbulb,
+  FileText, CalendarCheck, GraduationCap, ClipboardList, Newspaper, ShieldCheck, Users, BookOpen,
+  Briefcase, Target, Compass, Lightbulb, Fish, Cpu, Car, Wrench,
 };
-
-// Fallback config — dipakai kalau admin belum atur SiteSettings
-const DEFAULT_CONFIG = {
-  namaSekolah: 'Portal Sekolah',
-  jenjang: '',
-  tagline: 'Pusat pendidikan terdepan yang mendidik generasi berprestasi.',
-  deskripsi: 'Sistem manajemen sekolah terpadu — ujian online, presensi digital, tracer alumni, dan portal informasi dalam satu platform.',
-  logoUrl: '',
-  faviconUrl: '',
-  heroImageUrl: '',
-  heroBadge: '',
-  heroTitle: '',
-  heroSubtitle: '',
-  profilImageUrl: '',
-  statSiswaValue: '1,250+',
-  statSiswaLabel: 'Siswa Aktif',
-  statGuruValue: '85+',
-  statGuruLabel: 'Tenaga Pendidik',
-  statTahunValue: '2005',
-  statTahunLabel: 'Berdiri Sejak',
-  statAlumniLabel: 'Alumni Terdata',
-  sejarah: '',
-  visi: '',
-  misi: '',
-  tujuan: '',
-  kepsekNama: '',
-  kepsekJabatan: 'Kepala Sekolah',
-  kepsekFotoUrl: '',
-  kepsekSambutan: '',
-  fiturUnggulan: '',
-  alamat: '',
-  telepon: '',
-  email: '',
-  whatsapp: '',
-  facebook: '', instagram: '', twitter: '', youtube: '', tiktok: '',
-};
-
-type SiteConfig = typeof DEFAULT_CONFIG;
 
 interface FiturItem { icon: string; title: string; desc: string }
+interface GuruProfil { id: string; nama: string; mataPelajaran: string; fotoUrl: string | null }
 
 const DEFAULT_FITUR: FiturItem[] = [
-  { icon: 'FileText', title: 'Ujian Online',
-    desc: 'Bank soal lengkap dengan timer otomatis, anti-cheat, dan koreksi instan. Hasil & rekap nilai langsung tersedia.' },
-  { icon: 'CalendarCheck', title: 'Presensi Digital',
-    desc: 'Catat kehadiran siswa per sesi pelajaran. Rekap bulanan & semester, siap diunduh dalam format Excel.' },
-  { icon: 'GraduationCap', title: 'Tracer Alumni',
-    desc: 'Lulusan bisa daftar mandiri. Lihat sebaran karir & pendidikan alumni lewat statistik publik.' },
+  { icon: 'FileText', title: 'Ujian Online', desc: 'Ujian dengan timer otomatis, pengawasan anti-cheat, dan rekap nilai.' },
+  { icon: 'CalendarCheck', title: 'Presensi Digital', desc: 'Kehadiran siswa dicatat per sesi pelajaran, lengkap dengan rekap semester.' },
+  { icon: 'GraduationCap', title: 'Tracer Alumni', desc: 'Lulusan mendaftar mandiri, sebaran karir dan studinya tampil di statistik publik.' },
 ];
 
-const formatTanggal = (iso: string) =>
-  new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+// Jumlah guru yang tampil sebelum tombol "Semua guru" ditekan
+const GURU_AWAL = 8;
 
-/** Judul section yang konsisten di seluruh landing page. */
-function SectionHeading({ eyebrow, title, desc, align = 'center', tone = 'light' }: {
-  eyebrow: string; title: React.ReactNode; desc?: React.ReactNode; align?: 'center' | 'left'; tone?: 'light' | 'dark';
+const TOMBOL_TERANG = 'inline-flex items-center gap-2 rounded-full bg-bone-200 px-6 py-3 font-semibold text-ink shadow-lg shadow-ink/25 transition hover:bg-white';
+const TOMBOL_GARIS = 'inline-flex items-center gap-2 rounded-full border border-white/25 px-6 py-3 font-semibold text-white transition hover:bg-white/10';
+const TAUTAN = 'inline-flex items-center gap-1 text-sm font-semibold text-navy-700 hover:text-ink';
+
+const isi = (v?: string | null) => v?.trim() || '';
+// Nilai contoh bawaan skema database; dianggap belum diisi supaya angka palsu tidak tampil ke publik
+const statAdmin = (v: string | null | undefined, contoh: string) => (isi(v) === contoh ? '' : isi(v));
+const angka = (n: number) => n.toLocaleString('id-ID');
+const gulirKe = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+
+/** Dua huruf awal nama, tanpa gelar. */
+const inisial = (nama: string) => nama.split(',')[0].split(/\s+/).filter(k => k && !k.endsWith('.'))
+  .slice(0, 2).map(k => k[0].toUpperCase()).join('');
+
+function bacaFitur(json?: string): FiturItem[] {
+  try {
+    const p = JSON.parse(json || '[]');
+    const sah = Array.isArray(p) ? p.filter(it => it?.title) : [];
+    return sah.length > 0 ? sah : DEFAULT_FITUR;
+  } catch { return DEFAULT_FITUR; }
+}
+
+function SectionHeading({ eyebrow, title, desc, center, gelap }: {
+  eyebrow: string; title: string; desc?: string; center?: boolean; gelap?: boolean;
 }) {
   return (
-    <div className={cn('max-w-2xl', align === 'center' && 'mx-auto text-center')}>
-      <p className={cn(
-        'inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] mb-3',
-        tone === 'dark' ? 'text-tertiary-fixed' : 'text-on-tertiary-container'
-      )}>
-        <span className={cn('w-6 h-px', tone === 'dark' ? 'bg-tertiary-fixed' : 'bg-on-tertiary-container')} />
-        {eyebrow}
+    <div className={`max-w-2xl ${center ? 'mx-auto text-center' : ''}`}>
+      <p className={`inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] ${gelap ? 'text-bone-300' : 'text-navy-600'}`}>
+        <span className="h-px w-6 bg-current" /> {eyebrow}
       </p>
-      <h2 className={cn(
-        'font-display text-3xl md:text-4xl font-extrabold tracking-tight leading-tight text-balance',
-        tone === 'dark' ? 'text-white' : 'text-on-surface'
-      )}>
-        {title}
-      </h2>
-      {desc && (
-        <p className={cn('mt-4 text-base md:text-lg leading-relaxed', tone === 'dark' ? 'text-on-primary/75' : 'text-on-surface-variant')}>
-          {desc}
-        </p>
+      <h2 className={`mt-3 font-display text-3xl font-extrabold tracking-tight text-balance sm:text-4xl ${gelap ? 'text-white' : 'text-ink'}`}>{title}</h2>
+      {desc && <p className={`mt-3 leading-relaxed ${gelap ? 'text-bone-100/80' : 'text-ink/70'}`}>{desc}</p>}
+    </div>
+  );
+}
+
+function FotoGuru({ guru }: { guru: GuruProfil }) {
+  const [gagal, setGagal] = useState(false);
+  return (
+    <div className="relative mx-auto grid aspect-square w-full max-w-44 place-items-center overflow-hidden rounded-3xl bg-gradient-to-br from-navy-600 to-navy-950 shadow-lg shadow-ink/10 ring-4 ring-white">
+      <span className="bg-kawung absolute inset-0 text-white opacity-10" />
+      <span className="font-display text-4xl font-extrabold text-white/90">{inisial(guru.nama)}</span>
+      {guru.fotoUrl && !gagal && (
+        <img src={guru.fotoUrl} alt={`Foto ${guru.nama}`} loading="lazy" onError={() => setGagal(true)} className="absolute inset-0 h-full w-full object-cover object-top transition duration-500 group-hover:scale-105" />
       )}
     </div>
   );
 }
 
 export default function LandingPage() {
-  const location = useLocation();
-  const [berita, setBerita] = useState<any[]>([]);
-  const [alumniStats, setAlumniStats] = useState<Record<string, number>>({});
+  const [berita, setBerita] = useState<BeritaRingkas[]>([]);
+  const [memuatBerita, setMemuatBerita] = useState(true);
+  const [guru, setGuru] = useState<GuruProfil[]>([]);
+  const [memuatGuru, setMemuatGuru] = useState(true);
+  const [semuaGuru, setSemuaGuru] = useState(false);
+  const [alumni, setAlumni] = useState<Record<string, number> | null>(null);
   const [totalSiswa, setTotalSiswa] = useState<number | null>(null);
-  const [tabProfil, setTabProfil] = useState<'visi' | 'misi' | 'tujuan'>('visi');
-  // Site config via shared hook (dedupe — semua komponen share 1 fetch)
-  const siteConfig = useSiteConfig();
+  const { hash } = useLocation();
 
-  const cfg = useMemo<SiteConfig>(() => {
-    const merged: any = { ...DEFAULT_CONFIG };
-    for (const key of Object.keys(DEFAULT_CONFIG) as (keyof SiteConfig)[]) {
-      const v = (siteConfig as any)[key];
-      if (v != null && String(v).trim() !== '') merged[key] = v;
-    }
-    return merged;
-  }, [siteConfig]);
-
-  // Loading flags — track per-fetch supaya bisa render placeholder spesifik
-  // dan hindari layout shift (CLS) saat konten muncul mendadak.
-  const [isLoadingBerita, setIsLoadingBerita] = useState(true);
-  const [isLoadingAlumni, setIsLoadingAlumni] = useState(true);
-  const [isLoadingStats, setIsLoadingStats] = useState(true);
-  // Selesai dimuat bila namaSekolah ada, ATAU fetch config sudah selesai
-  // (termasuk gagal) — supaya placeholder tidak tertinggal selamanya.
-  const isCfgLoaded = !!(siteConfig as any).namaSekolah || isSiteConfigLoaded();
+  const cfg = useSiteConfig();
+  const cfgSiap = !!cfg.namaSekolah || isSiteConfigLoaded();
+  const namaSekolah = cfg.namaSekolah || 'Portal Sekolah';
 
   useEffect(() => {
-    Promise.all([
-      api.get('/api/berita?limit=4').catch(() => ({ data: [] })),
-      api.get('/api/alumni/stats').catch(() => ({ perStatus: {} })),
-      api.get('/api/stats').catch(() => ({ totalSiswa: null })),
-    ]).then(([resBerita, resAlumni, resStats]) => {
-      setBerita(resBerita.data || []);
-      setIsLoadingBerita(false);
-      setAlumniStats(resAlumni.perStatus || {});
-      setIsLoadingAlumni(false);
-      setTotalSiswa(resStats.totalSiswa ?? null);
-      setIsLoadingStats(false);
-    });
-  }, []);
+    api.get('/api/berita?limit=4').then(r => setBerita(r.data || [])).catch(() => {}).finally(() => setMemuatBerita(false));
+    api.get('/api/profil-guru').then(r => setGuru(Array.isArray(r) ? r : [])).catch(() => {}).finally(() => setMemuatGuru(false));
 
-  // Auto-refresh stats saat user kembali ke tab. Cache server tetap berlaku.
-  useEffect(() => {
-    const refresh = () => {
-      if (document.visibilityState === 'visible') {
-        api.get('/api/alumni/stats')
-          .then((r: any) => setAlumniStats(r?.perStatus || {}))
-          .catch(() => { /* abaikan */ });
-        api.get('/api/stats')
-          .then((r: any) => setTotalSiswa(r?.totalSiswa ?? null))
-          .catch(() => { /* abaikan */ });
-      }
+    // Angka siswa dan alumni diperbarui saat pengunjung kembali ke tab. Cache server tetap berlaku.
+    const muatAngka = () => {
+      if (document.visibilityState !== 'visible') return;
+      api.get('/api/alumni/stats').then(r => setAlumni(r?.perStatus || {})).catch(() => {});
+      api.get('/api/stats').then(r => setTotalSiswa(r?.totalSiswa ?? null)).catch(() => {});
     };
-    document.addEventListener('visibilitychange', refresh);
-    return () => document.removeEventListener('visibilitychange', refresh);
+    muatAngka();
+    document.addEventListener('visibilitychange', muatAngka);
+    return () => document.removeEventListener('visibilitychange', muatAngka);
   }, []);
 
-  // Document title + favicon
+  // Tautan seperti /#jurusan dari halaman lain; diulang setelah data termuat karena tinggi halaman berubah
   useEffect(() => {
-    document.title = cfg.namaSekolah;
-    if (cfg.faviconUrl) {
-      let link = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
-      if (!link) {
-        link = document.createElement('link');
-        link.rel = 'icon';
-        document.head.appendChild(link);
-      }
-      link.href = cfg.faviconUrl;
-    }
-  }, [cfg.namaSekolah, cfg.faviconUrl]);
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, cfgSiap, memuatGuru, memuatBerita]);
 
-  // Datang dari halaman lain via "/#section" → scroll ke section setelah konten siap.
-  useEffect(() => {
-    if (!location.hash || !isCfgLoaded) return;
-    const id = location.hash.slice(1);
-    const t = setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 80);
-    return () => clearTimeout(t);
-  }, [location.hash, isCfgLoaded]);
+  const fitur = bacaFitur(cfg.fiturUnggulan);
+  const misi = isi(cfg.misi).split('\n').map(s => s.trim()).filter(Boolean);
+  const visi = isi(cfg.visi);
+  const tujuan = isi(cfg.tujuan);
+  const sejarah = isi(cfg.sejarah);
+  const jabatanKepsek = isi(cfg.kepsekJabatan) || 'Kepala Sekolah';
+  const namaKepsek = isi(cfg.kepsekNama) || jabatanKepsek;
+  const adaSambutan = !!(isi(cfg.kepsekSambutan) || isi(cfg.kepsekNama) || isi(cfg.kepsekFotoUrl));
 
-  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-
-  // Parse fitur unggulan JSON dari config; fallback ke default kalau invalid/kosong
-  const fiturList: FiturItem[] = useMemo(() => {
-    if (!cfg.fiturUnggulan?.trim()) return DEFAULT_FITUR;
-    try {
-      const parsed = JSON.parse(cfg.fiturUnggulan);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed
-          .filter((it: any) => it && typeof it === 'object' && it.title)
-          .map((it: any) => ({
-            icon: typeof it.icon === 'string' ? it.icon : 'FileText',
-            title: String(it.title),
-            desc: String(it.desc || ''),
-          }));
-      }
-    } catch { /* fallback */ }
-    return DEFAULT_FITUR;
-  }, [cfg.fiturUnggulan]);
-
-  // Parse misi (satu poin per baris) untuk profil sekolah
-  const misiList = (cfg.misi || '').split('\n').map(s => s.trim()).filter(Boolean);
-  const showProfil = !!(cfg.sejarah?.trim() || cfg.visi?.trim() || cfg.misi?.trim() || cfg.tujuan?.trim() || cfg.profilImageUrl?.trim());
-  const showSambutan = !!(cfg.kepsekSambutan?.trim() || cfg.kepsekNama?.trim() || cfg.kepsekFotoUrl?.trim());
-  const profilTabs = ([
-    { key: 'visi', label: 'Visi', Icon: Target, show: !!cfg.visi?.trim() },
-    { key: 'misi', label: 'Misi', Icon: Compass, show: misiList.length > 0 },
-    { key: 'tujuan', label: 'Tujuan', Icon: Lightbulb, show: !!cfg.tujuan?.trim() },
-  ] as const).filter(t => t.show);
-  const activeTab = profilTabs.some(t => t.key === tabProfil) ? tabProfil : profilTabs[0]?.key;
-
-  const totalAlumni = Object.values(alumniStats).reduce((sum, n) => sum + (n || 0), 0);
-  const alumniRincian = [
-    { Icon: Briefcase, label: 'Bekerja', value: alumniStats.BEKERJA || 0 },
-    { Icon: GraduationCap, label: 'Kuliah', value: alumniStats.KULIAH || 0 },
-    { Icon: Building2, label: 'Wirausaha', value: alumniStats.WIRAUSAHA || 0 },
+  const totalAlumni = Object.values(alumni ?? {}).reduce((a, b) => a + (b || 0), 0);
+  const rincianAlumni = [
+    { Icon: Briefcase, label: 'Bekerja', nilai: alumni?.BEKERJA || 0 },
+    { Icon: GraduationCap, label: 'Kuliah', nilai: alumni?.KULIAH || 0 },
+    { Icon: Building2, label: 'Wirausaha', nilai: alumni?.WIRAUSAHA || 0 },
   ];
 
-  const statSiswa = isLoadingStats ? '—' : (totalSiswa !== null && totalSiswa > 0 ? `${totalSiswa.toLocaleString('id-ID')}+` : (cfg.statSiswaValue || '—'));
-  const stats = [
-    { icon: Users, label: cfg.statSiswaLabel || 'Siswa Aktif', value: statSiswa },
-    { icon: GraduationCap, label: cfg.statGuruLabel || 'Tenaga Pendidik', value: cfg.statGuruValue || '—' },
-    // Alumni AUTO dari API — real-time count dari DB
-    { icon: BookOpen, label: cfg.statAlumniLabel || 'Alumni Terdata', value: isLoadingAlumni ? '—' : (totalAlumni > 0 ? `${totalAlumni.toLocaleString('id-ID')}+` : '—') },
-    { icon: Calendar, label: cfg.statTahunLabel || 'Berdiri Sejak', value: cfg.statTahunValue || '—' },
+  const statistik = [
+    { Icon: Users, nilai: totalSiswa ? angka(totalSiswa) : statAdmin(cfg.statSiswaValue, '1,250+') || '—', label: cfg.statSiswaLabel || 'Siswa Aktif' },
+    { Icon: BookOpen, nilai: statAdmin(cfg.statGuruValue, '85+') || (guru.length ? angka(guru.length) : '—'), label: cfg.statGuruLabel || 'Tenaga Pendidik' },
+    { Icon: GraduationCap, nilai: totalAlumni ? angka(totalAlumni) : '—', label: cfg.statAlumniLabel || 'Alumni Terdata' },
+    { Icon: Calendar, nilai: isi(cfg.statTahunValue) || '—', label: cfg.statTahunLabel || 'Berdiri Sejak' },
   ];
 
-  const heroBadge = cfg.heroBadge || (cfg.jenjang ? `Jenjang ${cfg.jenjang} · Portal Akademik` : 'Portal Akademik Digital');
-  const heroTitle = cfg.heroTitle || cfg.namaSekolah;
-  const heroSubtitle = cfg.heroSubtitle || cfg.deskripsi;
-  const heroImage = cfg.heroImageUrl || cfg.profilImageUrl;
+  const identitas = [
+    { label: 'Jenjang', nilai: cfg.jenjang },
+    { label: cfg.statTahunLabel || 'Berdiri Sejak', nilai: cfg.statTahunValue },
+    { label: 'Alamat', nilai: cfg.alamat?.replace(/\s*\n\s*/g, ', '), lebar: true },
+    { label: jabatanKepsek, nilai: cfg.kepsekNama, lebar: true },
+  ].filter(i => i.nilai);
+
+  const aksesCepat = [
+    { Icon: Wrench, judul: 'Jurusan', teks: 'Tiga bidang keahlian', aksi: () => gulirKe('jurusan') },
+    { Icon: ClipboardList, judul: 'Ujian Online', teks: 'Masuk sebagai siswa', ke: '/login?role=SISWA' },
+    { Icon: Users, judul: 'Portal Guru', teks: 'Ujian, presensi, dan nilai', ke: '/login?role=GURU' },
+    { Icon: GraduationCap, judul: 'Daftar Alumni', teks: 'Isi tracer alumni', ke: '/alumni/daftar' },
+  ];
+
+  const kontak = [
+    { Icon: MapPin, label: 'Alamat', nilai: cfg.alamat, href: undefined },
+    { Icon: Phone, label: 'Telepon', nilai: cfg.telepon, href: `tel:${cfg.telepon?.replace(/[^\d+]/g, '')}` },
+    { Icon: Phone, label: 'WhatsApp', nilai: cfg.whatsapp, href: `https://wa.me/${cfg.whatsapp?.replace(/[^\d]/g, '')}` },
+    { Icon: Mail, label: 'Email', nilai: cfg.email, href: `mailto:${cfg.email}` },
+  ].filter(k => k.nilai);
 
   const [beritaUtama, ...beritaLain] = berita;
 
   return (
-    <div className="min-h-screen bg-background text-on-background">
-      <PublicNavbar variant="overlay" />
+    <PublicLayout>
+      {/* ══════════ HERO ══════════ */}
+      <section id="beranda" className="relative isolate scroll-mt-24 overflow-hidden bg-navy-950 text-white">
+        <div className="absolute inset-0 -z-10 bg-gradient-to-br from-navy-700 via-navy-900 to-navy-950" />
+        <div className="bg-kawung absolute inset-0 -z-10 text-white opacity-[0.05]" />
+        <div className="absolute -right-32 -top-40 -z-10 h-[34rem] w-[34rem] rounded-full bg-navy-300/20 blur-3xl" />
+        <HeroIlustrasi className="absolute inset-x-0 bottom-0 -z-10 h-80 w-full lg:h-[27.5rem]" />
 
-      {/* ═════════════════ HERO ═════════════════ */}
-      <section id="top" className="relative overflow-hidden bg-primary text-on-primary">
-        <div className="absolute inset-0 bg-grid-light [mask-image:radial-gradient(ellipse_70%_60%_at_70%_30%,black,transparent)]" aria-hidden="true" />
-        <div className="absolute -top-40 right-[-10%] w-[40rem] h-[40rem] rounded-full bg-primary-container blur-3xl opacity-80" aria-hidden="true" />
-        <div className="absolute bottom-[-12rem] left-[-8rem] w-[30rem] h-[30rem] rounded-full bg-secondary/45 blur-3xl" aria-hidden="true" />
-
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-32 pb-40 md:pt-40 md:pb-48 grid lg:grid-cols-[1.1fr_1fr] gap-14 items-center">
+        <div className="mx-auto grid max-w-7xl items-center gap-14 px-6 pb-80 pt-14 lg:grid-cols-12 lg:pb-[22rem] lg:pt-20">
           {/* Tanpa animasi masuk: teks hero adalah elemen LCP, jangan ditunda */}
-          <div className="space-y-7">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 ring-1 ring-white/20 px-3.5 py-1.5 text-xs font-semibold tracking-wide backdrop-blur">
-              <span className="relative flex w-2 h-2">
-                <span className="absolute inline-flex h-full w-full rounded-full bg-tertiary-fixed opacity-75 animate-ping" />
-                <span className="relative inline-flex w-2 h-2 rounded-full bg-tertiary-fixed" />
-              </span>
-              {heroBadge}
-            </span>
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.05] text-balance">
-              {heroTitle}
-            </h1>
-            {cfg.tagline && heroTitle !== cfg.tagline && (
-              <p className="font-display text-xl sm:text-2xl font-semibold text-tertiary-fixed leading-snug max-w-xl">
-                {cfg.tagline}
-              </p>
-            )}
-            <p className="text-base sm:text-lg text-on-primary/80 max-w-xl leading-relaxed">
-              {heroSubtitle}
+          <div className="lg:col-span-7">
+            <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-medium backdrop-blur">
+              <BadgeCheck className="h-5 w-5 text-bone-300" /> {cfg.heroBadge || 'Sekolah Menengah Kejuruan'}
             </p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <Link
-                to="/login"
-                className="inline-flex items-center gap-2 rounded-full bg-tertiary-fixed text-on-tertiary-fixed h-12 px-7 font-semibold hover:bg-white transition-colors active:translate-y-px shadow-lg shadow-black/10"
-              >
-                Masuk Portal <ArrowRight className="w-4 h-4" />
-              </Link>
-              <button
-                onClick={() => scrollTo(showSambutan ? 'sambutan' : showProfil ? 'profil' : 'fitur')}
-                className="inline-flex items-center gap-2 rounded-full ring-1 ring-white/30 text-white h-12 px-7 font-semibold hover:bg-white/10 transition-colors"
-              >
-                Kenali Sekolah Kami
-              </button>
-            </div>
-          </div>
-
-          <Reveal delay={0.15} className="relative hidden sm:block">
-            <div className="absolute -inset-6 rounded-[2.5rem] bg-gradient-to-tr from-on-tertiary-container/30 via-transparent to-white/10 blur-2xl" aria-hidden="true" />
-            <div className="relative aspect-[4/3] rounded-[2rem] overflow-hidden ring-1 ring-white/15 shadow-2xl bg-white/5">
-              {heroImage ? (
-                <img src={heroImage} alt={cfg.namaSekolah} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary-container to-primary">
-                  <GraduationCap className="w-32 h-32 text-white/25" />
-                </div>
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-primary/50 via-transparent to-transparent" aria-hidden="true" />
-            </div>
-            {/* Kartu melayang */}
-            <div className="absolute -left-6 bottom-10 flex items-center gap-3 rounded-2xl bg-white text-on-surface px-4 py-3 shadow-xl">
-              <span className="w-10 h-10 rounded-xl bg-secondary-container text-on-secondary-container flex items-center justify-center">
-                <ShieldCheck className="w-5 h-5" />
-              </span>
-              <span>
-                <span className="block text-sm font-bold">Ujian Online</span>
-                <span className="block text-xs text-on-surface-variant">Timer & anti-cheat aktif</span>
-              </span>
-            </div>
-            <div className="absolute -right-4 top-8 flex items-center gap-3 rounded-2xl bg-white text-on-surface px-4 py-3 shadow-xl">
-              <span className="w-10 h-10 rounded-xl bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center">
-                <Sparkles className="w-5 h-5" />
-              </span>
-              <span>
-                <span className="block text-sm font-bold tabular-nums">{statSiswa}</span>
-                <span className="block text-xs text-on-surface-variant">{cfg.statSiswaLabel || 'Siswa Aktif'}</span>
-              </span>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* ═════════════════ STATISTIK (kartu melayang di tepi hero) ═════════════════ */}
-      <section id="statistik" className="relative z-10 px-4 sm:px-6 -mt-24 md:-mt-28">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-2 lg:grid-cols-4 rounded-3xl bg-surface-container-lowest shadow-[0_20px_60px_-15px_rgb(0_35_111/0.25)] ring-1 ring-outline-variant/60 overflow-hidden">
-            {stats.map(({ icon: Icon, label, value }, i) => (
-              <div
-                key={label}
-                className={cn(
-                  'p-6 md:p-8 flex flex-col gap-3',
-                  i % 2 === 1 && 'border-l border-outline-variant/60',
-                  i >= 2 && 'border-t lg:border-t-0 border-outline-variant/60',
-                  i === 2 && 'lg:border-l'
-                )}
-              >
-                <span className="w-11 h-11 rounded-2xl bg-primary/8 text-primary flex items-center justify-center">
-                  <Icon className="w-5 h-5" />
-                </span>
-                <div>
-                  <p className="font-display text-3xl md:text-4xl font-extrabold text-primary tabular-nums tracking-tight">{value}</p>
-                  <p className="text-sm text-on-surface-variant font-medium mt-1">{label}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ═════════════════ AKSES CEPAT ═════════════════ */}
-      <section className="px-4 sm:px-6 pt-20 pb-4">
-        <div className="max-w-6xl mx-auto grid md:grid-cols-3 gap-4">
-          {[
-            { to: '/login?role=SISWA', Icon: BookOpen, title: 'Siswa', desc: 'Ikuti ujian online & lihat riwayat nilai.', tone: 'bg-primary/8 text-primary' },
-            { to: '/login?role=GURU', Icon: ClipboardList, title: 'Guru', desc: 'Kelola ujian, presensi, dan rekap nilai.', tone: 'bg-secondary-container/60 text-on-secondary-container' },
-            { to: '/alumni/daftar', Icon: GraduationCap, title: 'Alumni', desc: 'Daftarkan diri di tracer alumni sekolah.', tone: 'bg-tertiary-fixed text-on-tertiary-fixed' },
-          ].map((it, i) => (
-            <Reveal key={it.title} delay={i * 0.08}>
-              <Link
-                to={it.to}
-                className="group h-full flex items-center gap-4 rounded-2xl bg-surface-container-lowest ring-1 ring-outline-variant/70 p-5 hover:ring-primary/40 hover:shadow-lg hover:-translate-y-0.5 transition-all"
-              >
-                <span className={cn('w-12 h-12 rounded-2xl flex items-center justify-center shrink-0', it.tone)}>
-                  <it.Icon className="w-6 h-6" />
-                </span>
-                <span className="flex-1 min-w-0">
-                  <span className="block font-display font-bold text-on-surface">{it.title === 'Alumni' ? 'Daftar Alumni' : `Masuk sebagai ${it.title}`}</span>
-                  <span className="block text-sm text-on-surface-variant">{it.desc}</span>
-                </span>
-                <ArrowUpRight className="w-5 h-5 text-outline group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-              </Link>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
-      {/* ═════════════════ SAMBUTAN KEPALA SEKOLAH ═════════════════ */}
-      {/* Placeholder min-h saat cfg loading — hindari shift kalau section muncul. */}
-      {!isCfgLoaded ? (
-        <div className="min-h-[520px]" aria-hidden="true" />
-      ) : showSambutan && (
-        <section id="sambutan" className="px-4 sm:px-6 py-24">
-          <div className="max-w-6xl mx-auto grid lg:grid-cols-[minmax(0,380px)_1fr] gap-12 lg:gap-16 items-center">
-            <Reveal className="relative mx-auto w-full max-w-[340px]">
-              <div className="absolute inset-0 translate-x-4 translate-y-4 rounded-[2rem] bg-tertiary-fixed" aria-hidden="true" />
-              <div className="absolute -top-6 -left-6 w-24 h-24 bg-dots rounded-full" aria-hidden="true" />
-              {cfg.kepsekFotoUrl ? (
-                <img
-                  src={cfg.kepsekFotoUrl}
-                  alt={cfg.kepsekNama || 'Kepala Sekolah'}
-                  className="relative w-full aspect-[4/5] object-cover rounded-[2rem] shadow-xl"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="relative w-full aspect-[4/5] rounded-[2rem] bg-surface-container ring-1 ring-outline-variant flex items-center justify-center">
-                  <UserIcon className="w-24 h-24 text-outline-variant" />
-                </div>
-              )}
-            </Reveal>
-            <Reveal delay={0.1}>
-              <SectionHeading align="left" eyebrow="Sambutan" title={`Kata Sambutan ${cfg.kepsekJabatan || 'Kepala Sekolah'}`} />
-              <div className="relative mt-8">
-                <Quote className="absolute -top-3 -left-2 w-12 h-12 text-primary/10" aria-hidden="true" />
-                <p className="relative text-lg md:text-xl text-on-surface leading-relaxed whitespace-pre-wrap pl-6 border-l-2 border-tertiary-fixed">
-                  {cfg.kepsekSambutan || 'Selamat datang di portal sekolah kami.'}
-                </p>
-              </div>
-              {cfg.kepsekNama && (
-                <div className="mt-8 pl-6">
-                  <p className="font-display text-lg font-bold text-primary">{cfg.kepsekNama}</p>
-                  <p className="text-sm text-on-surface-variant">{cfg.kepsekJabatan || 'Kepala Sekolah'}</p>
-                </div>
-              )}
-            </Reveal>
-          </div>
-        </section>
-      )}
-
-      {/* ═════════════════ PROFIL SEKOLAH ═════════════════ */}
-      {!isCfgLoaded ? (
-        <div className="bg-surface-container-low min-h-[640px]" aria-hidden="true" />
-      ) : showProfil && (
-        <section id="profil" className="relative bg-surface-container-low px-4 sm:px-6 py-24 overflow-hidden">
-          <div className="absolute inset-0 bg-dots [mask-image:linear-gradient(to_bottom,black,transparent_60%)]" aria-hidden="true" />
-          <div className="relative max-w-6xl mx-auto space-y-14">
-            <Reveal>
-              <SectionHeading eyebrow="Tentang Kami" title="Profil Sekolah" desc={cfg.tagline} />
-            </Reveal>
-
-            {(cfg.sejarah?.trim() || cfg.profilImageUrl?.trim()) && (
-              <div className="grid md:grid-cols-2 gap-10 lg:gap-14 items-center">
-                <Reveal>
-                  {/* Aspect-ratio container — reserve height sebelum image load (hindari CLS) */}
-                  <div className="w-full aspect-[4/3] rounded-[2rem] overflow-hidden ring-1 ring-outline-variant shadow-lg bg-surface-container">
-                    {cfg.profilImageUrl ? (
-                      <img src={cfg.profilImageUrl} alt={`Profil ${cfg.namaSekolah}`} className="w-full h-full object-cover" loading="lazy" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <BookOpen className="w-16 h-16 text-outline-variant" />
-                      </div>
-                    )}
-                  </div>
-                </Reveal>
-                <Reveal delay={0.1}>
-                  <h3 className="font-display text-2xl font-bold text-on-surface mb-4">Sejarah Singkat</h3>
-                  <p className="text-on-surface-variant leading-relaxed whitespace-pre-wrap">
-                    {cfg.sejarah || 'Belum ada cerita sejarah.'}
-                  </p>
-                </Reveal>
-              </div>
+            <h1 className="font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-balance sm:text-5xl lg:text-6xl">
+              {cfg.heroTitle || namaSekolah}
+            </h1>
+            {(cfg.heroSubtitle || cfg.tagline) && (
+              <p className="mt-3 font-display text-2xl font-bold text-bone-300 text-balance sm:text-3xl">{cfg.heroSubtitle || cfg.tagline}</p>
             )}
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-pretty text-bone-100/85">
+              {cfg.deskripsi || 'Belajar keahlian perikanan, komputer, dan otomotif untuk siap bekerja, kuliah, atau berwirausaha.'}
+            </p>
+            <ul className="mt-6 flex flex-wrap gap-2">
+              {JURUSAN.map(({ nama, Ikon }) => (
+                <li key={nama} className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-medium ring-1 ring-white/10">
+                  <Ikon className="h-4 w-4 text-bone-300" /> {nama}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <button onClick={() => gulirKe('jurusan')} className={TOMBOL_TERANG}>
+                Lihat Jurusan <ArrowRight className="h-4 w-4" />
+              </button>
+              <Link to="/login" className={TOMBOL_GARIS}><LogIn className="h-5 w-5" /> Masuk Portal</Link>
+            </div>
+          </div>
 
-            {profilTabs.length > 0 && activeTab && (
-              <Reveal>
-                <div className="rounded-[2rem] bg-surface-container-lowest ring-1 ring-outline-variant/70 shadow-sm overflow-hidden grid md:grid-cols-[240px_1fr]">
-                  <div role="tablist" aria-label="Visi, misi, dan tujuan" className="flex md:flex-col gap-1 p-3 bg-surface-container-low/60 border-b md:border-b-0 md:border-r border-outline-variant/70 overflow-x-auto">
-                    {profilTabs.map(({ key, label, Icon }) => (
-                      <button
-                        key={key}
-                        role="tab"
-                        id={`tab-${key}`}
-                        aria-selected={activeTab === key}
-                        aria-controls={`panel-${key}`}
-                        onClick={() => setTabProfil(key)}
-                        className={cn(
-                          'flex items-center gap-3 rounded-2xl px-4 py-3 text-left font-semibold transition-colors whitespace-nowrap',
-                          activeTab === key ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:bg-surface-container'
-                        )}
-                      >
-                        <Icon className="w-5 h-5 shrink-0" />
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className="p-7 md:p-10 min-h-[200px]">
-                    {activeTab === 'visi' && (
-                      <p className="font-display text-xl md:text-2xl font-semibold text-on-surface leading-relaxed whitespace-pre-wrap">{cfg.visi}</p>
-                    )}
-                    {activeTab === 'misi' && (
-                      <ol className="space-y-4">
-                        {misiList.map((m, i) => (
-                          <li key={i} className="flex gap-4">
-                            <span className="w-8 h-8 rounded-full bg-primary/8 text-primary font-bold text-sm flex items-center justify-center shrink-0 tabular-nums">{i + 1}</span>
-                            <span className="text-on-surface leading-relaxed pt-1">{m}</span>
-                          </li>
-                        ))}
-                      </ol>
-                    )}
-                    {activeTab === 'tujuan' && (
-                      <p className="text-lg text-on-surface leading-relaxed whitespace-pre-wrap">{cfg.tujuan}</p>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.8, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+            className="lg:col-span-5"
+          >
+            <div className="relative mx-auto max-w-md overflow-hidden rounded-[2rem] border border-white/10 bg-navy-900/60 p-8 shadow-2xl backdrop-blur">
+              {cfg.heroImageUrl && <img src={cfg.heroImageUrl} alt={namaSekolah} className="-mx-8 -mt-8 mb-6 aspect-video w-[calc(100%+4rem)] max-w-none object-cover" />}
+              <div className={`relative mx-auto grid place-items-center rounded-full bg-white p-3 shadow-xl ring-8 ring-white/10 ${cfg.heroImageUrl ? '-mt-20 h-28 w-28' : 'h-36 w-36'}`}>
+                <Lambang logoUrl={cfg.logoUrl} nama={namaSekolah} className="h-full w-full" />
+              </div>
+              <p className="mt-6 text-center text-xs font-semibold uppercase tracking-[0.25em] text-bone-300">Identitas Sekolah</p>
+              {identitas.length > 0 ? (
+                <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                  {identitas.map(i => (
+                    <div key={i.label} className={i.lebar ? 'col-span-2' : ''}>
+                      <dt className="text-navy-200/80">{i.label}</dt>
+                      <dd className="mt-0.5 font-semibold text-white">{i.nilai}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="mt-4 text-center font-display text-lg font-bold">{namaSekolah}</p>
+              )}
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ══════════ AKSES CEPAT ══════════ */}
+      <section className="relative z-10 mx-auto -mt-16 max-w-7xl px-6">
+        <div className="grid gap-2 rounded-3xl bg-white p-3 shadow-xl shadow-ink/10 ring-1 ring-bone-200 sm:grid-cols-2 lg:grid-cols-4">
+          {aksesCepat.map(({ Icon, judul, teks, ke, aksi }) => {
+            const kelas = 'group flex items-center gap-4 rounded-2xl p-4 text-left transition hover:bg-bone-100';
+            const konten = (
+              <>
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-navy-50 text-navy-700 transition group-hover:bg-navy-700 group-hover:text-white"><Icon className="h-6 w-6" /></span>
+                <span>
+                  <span className="block font-display font-bold text-ink">{judul}</span>
+                  <span className="block text-sm text-ink/60">{teks}</span>
+                </span>
+              </>
+            );
+            return ke
+              ? <Link key={judul} to={ke} className={kelas}>{konten}</Link>
+              : <button key={judul} onClick={aksi} className={kelas}>{konten}</button>;
+          })}
+        </div>
+      </section>
+
+      {/* ══════════ PROFIL ══════════ */}
+      <div id="profil" className={`scroll-mt-20 ${cfgSiap ? '' : 'min-h-[60rem]'}`}>
+        <section className="mx-auto max-w-7xl px-6 py-24">
+          {adaSambutan && (
+            <div className="mb-20 grid items-center gap-14 lg:grid-cols-12">
+              <Reveal className="lg:col-span-5">
+                <div className="relative mx-auto max-w-sm">
+                  <div className="absolute -left-4 -top-4 h-full w-full rounded-[2rem] bg-bone-300" />
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] bg-gradient-to-br from-navy-700 to-navy-950">
+                    {cfg.kepsekFotoUrl ? (
+                      <img src={cfg.kepsekFotoUrl} alt={`Foto ${namaKepsek}`} loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top" />
+                    ) : (
+                      <>
+                        <div className="bg-kawung absolute inset-0 text-white opacity-10" />
+                        <span className="absolute inset-0 grid place-items-center font-display text-7xl font-extrabold text-white/90">{inisial(namaKepsek)}</span>
+                      </>
                     )}
                   </div>
                 </div>
               </Reveal>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* ═════════════════ FITUR UNGGULAN ═════════════════ */}
-      <section id="fitur" className="px-4 sm:px-6 py-24">
-        <div className="max-w-6xl mx-auto">
-          <Reveal>
-            <SectionHeading
-              eyebrow="Yang Kami Tawarkan"
-              title="Fitur Unggulan"
-              desc="Solusi digital terintegrasi untuk seluruh aktivitas akademik sekolah."
-            />
-          </Reveal>
-          <div className={cn(
-            'mt-14 grid gap-5',
-            fiturList.length === 1 ? 'max-w-xl mx-auto' : fiturList.length === 2 ? 'md:grid-cols-2 max-w-4xl mx-auto' : 'md:grid-cols-2 lg:grid-cols-3'
-          )}>
-            {fiturList.map((f, i) => {
-              const Icon = FITUR_ICON_MAP[f.icon] || FileText;
-              const unggulan = i === 0 && fiturList.length >= 3;
-              return (
-                <Reveal key={i} delay={(i % 3) * 0.08} className={cn(unggulan && 'md:col-span-2 lg:col-span-1 lg:row-span-2')}>
-                  <div className={cn(
-                    'group relative h-full rounded-[1.75rem] p-7 md:p-8 overflow-hidden transition-all hover:-translate-y-1',
-                    unggulan
-                      ? 'bg-primary text-on-primary shadow-xl shadow-primary/20'
-                      : 'bg-surface-container-lowest ring-1 ring-outline-variant/70 hover:ring-primary/30 hover:shadow-lg'
-                  )}>
-                    {unggulan && <div className="absolute inset-0 bg-grid-light opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent)]" aria-hidden="true" />}
-                    <div className="relative flex flex-col h-full">
-                      <span className={cn(
-                        'w-14 h-14 rounded-2xl flex items-center justify-center mb-6 transition-transform group-hover:scale-110',
-                        unggulan ? 'bg-tertiary-fixed text-on-tertiary-fixed' : 'bg-primary/8 text-primary'
-                      )}>
-                        <Icon className="w-6 h-6" />
-                      </span>
-                      <h3 className={cn('font-display text-xl font-bold mb-2', unggulan ? 'text-white' : 'text-on-surface')}>{f.title}</h3>
-                      <p className={cn('leading-relaxed', unggulan ? 'text-on-primary/80 text-base' : 'text-on-surface-variant text-sm')}>{f.desc}</p>
-                      {unggulan && (
-                        <Link to="/login" className="mt-auto pt-8 inline-flex items-center gap-2 font-semibold text-tertiary-fixed hover:gap-3 transition-all">
-                          Mulai sekarang <ArrowRight className="w-4 h-4" />
-                        </Link>
-                      )}
-                    </div>
+              <Reveal delay={0.1} className="lg:col-span-7">
+                <SectionHeading eyebrow="Sambutan" title={`Sambutan ${jabatanKepsek}`} />
+                <p className="mt-8 whitespace-pre-line text-lg leading-relaxed text-ink/75">
+                  {isi(cfg.kepsekSambutan) || `Selamat datang di website resmi ${namaSekolah}.`}
+                </p>
+                <div className="mt-8 flex items-center gap-4 border-t border-bone-200 pt-6">
+                  <span className="h-10 w-1 rounded-full bg-navy-700" />
+                  <div>
+                    <p className="font-display font-bold text-ink">{namaKepsek}</p>
+                    {isi(cfg.kepsekNama) && <p className="text-sm text-ink/60">{jabatanKepsek}</p>}
                   </div>
+                </div>
+              </Reveal>
+            </div>
+          )}
+
+          <dl id="statistik" className="grid grid-cols-2 gap-y-8 rounded-3xl bg-ink px-6 py-10 text-white lg:grid-cols-4 lg:divide-x lg:divide-white/10">
+            {statistik.map(({ Icon, nilai, label }) => (
+              <div key={label} className="flex flex-col items-center px-4 text-center">
+                <Icon className="h-6 w-6 text-bone-300" />
+                <dd className="mt-3 font-display text-3xl font-extrabold tabular-nums tracking-tight sm:text-4xl">{nilai}</dd>
+                <dt className="mt-1 text-sm text-bone-100/70">{label}</dt>
+              </div>
+            ))}
+          </dl>
+
+          {(sejarah || cfg.profilImageUrl) && (
+            <div className={`mt-24 grid items-center gap-14 ${sejarah && cfg.profilImageUrl ? 'lg:grid-cols-2' : ''}`}>
+              {cfg.profilImageUrl && (
+                <Reveal>
+                  <div className="aspect-[4/3] overflow-hidden rounded-[2rem] bg-bone-200 shadow-lg shadow-ink/10">
+                    <img src={cfg.profilImageUrl} alt={`Profil ${namaSekolah}`} loading="lazy" className="h-full w-full object-cover" />
+                  </div>
+                </Reveal>
+              )}
+              {sejarah && (
+                <Reveal delay={0.1}>
+                  <SectionHeading eyebrow="Tentang Kami" title="Sejarah Singkat" />
+                  <p className="mt-6 whitespace-pre-line leading-relaxed text-ink/75">{sejarah}</p>
+                </Reveal>
+              )}
+            </div>
+          )}
+        </section>
+
+        {(visi || misi.length > 0 || tujuan) && (
+          <section className="relative overflow-hidden bg-bone-100 py-24">
+            <div className="bg-kawung pointer-events-none absolute inset-0 text-navy-700 opacity-[0.035]" />
+            <div className="relative mx-auto max-w-7xl px-6">
+              <SectionHeading eyebrow="Profil Sekolah" title="Visi, Misi, dan Tujuan" center />
+              <div className="mt-14 grid gap-6 lg:grid-cols-5">
+                {visi && (
+                  <Reveal className={misi.length > 0 ? 'lg:col-span-2' : 'lg:col-span-5'}>
+                    <div className="relative isolate h-full overflow-hidden rounded-3xl bg-navy-800 p-8 text-white sm:p-10">
+                      <div className="bg-kawung absolute inset-0 -z-10 text-white opacity-10" />
+                      <span className="grid h-12 w-12 place-items-center rounded-xl bg-bone-200 text-ink"><Eye className="h-6 w-6" /></span>
+                      <h3 className="mt-6 font-display text-sm font-bold uppercase tracking-[0.2em] text-bone-300">Visi</h3>
+                      <p className="mt-3 whitespace-pre-line font-display text-2xl font-bold leading-snug">{visi}</p>
+                    </div>
+                  </Reveal>
+                )}
+                {misi.length > 0 && (
+                  <Reveal delay={0.08} className={visi ? 'lg:col-span-3' : 'lg:col-span-5'}>
+                    <div className="h-full rounded-3xl bg-white p-8 shadow-sm ring-1 ring-bone-200 sm:p-10">
+                      <h3 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-navy-700">Misi</h3>
+                      <ol className="mt-6 space-y-5">
+                        {misi.map((m, i) => (
+                          <li key={i} className="flex gap-4">
+                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy-50 font-display text-sm font-bold text-navy-700 ring-1 ring-navy-100">{i + 1}</span>
+                            <span className="pt-1 leading-relaxed text-ink/80">{m}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  </Reveal>
+                )}
+                {tujuan && (
+                  <Reveal className="lg:col-span-5">
+                    <div className="flex flex-col gap-5 rounded-3xl bg-white p-8 shadow-sm ring-1 ring-bone-200 sm:flex-row sm:p-10">
+                      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-navy-50 text-navy-700"><Target className="h-6 w-6" /></span>
+                      <div>
+                        <h3 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-navy-700">Tujuan</h3>
+                        <p className="mt-3 whitespace-pre-line leading-relaxed text-ink/80">{tujuan}</p>
+                      </div>
+                    </div>
+                  </Reveal>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* ══════════ JURUSAN ══════════ */}
+      <section id="jurusan" className="mx-auto max-w-7xl scroll-mt-20 px-6 py-24">
+        <SectionHeading eyebrow="Kompetensi Keahlian" title="Tiga Jurusan, Tiga Jalan Karir" desc="Pilih bidang keahlian yang sesuai dengan minat dan rencana masa depanmu." center />
+        <div className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {JURUSAN.map((item, i) => (
+            <Reveal key={item.nama} delay={i * 0.08} className="h-full"><KartuJurusan item={item} /></Reveal>
+          ))}
+        </div>
+      </section>
+
+      {/* ══════════ FITUR UNGGULAN ══════════ */}
+      <section id="fitur" className="bg-bone-100 py-24">
+        <div className="mx-auto max-w-7xl px-6">
+          <SectionHeading eyebrow="Yang Kami Tawarkan" title="Fitur Unggulan" center />
+          <div className={`mt-14 grid gap-6 sm:grid-cols-2 ${fitur.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+            {fitur.map((item, i) => {
+              const Icon = FITUR_ICON_MAP[item.icon] || FileText;
+              return (
+                <Reveal key={i} delay={(i % 3) * 0.08} className="h-full">
+                  <article className="h-full rounded-3xl border border-bone-200 bg-white p-8 transition hover:-translate-y-1 hover:border-navy-200 hover:shadow-xl hover:shadow-ink/5">
+                    <span className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-navy-600 to-navy-900 text-white shadow-lg shadow-navy-900/25"><Icon className="h-7 w-7" /></span>
+                    <h3 className="mt-6 font-display text-xl font-bold text-ink">{item.title}</h3>
+                    {item.desc && <p className="mt-3 leading-relaxed text-ink/70">{item.desc}</p>}
+                  </article>
                 </Reveal>
               );
             })}
@@ -540,192 +395,141 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ═════════════════ BERITA TERBARU ═════════════════ */}
-      <section id="berita" className="bg-surface-container-low px-4 sm:px-6 py-24">
-        <div className="max-w-6xl mx-auto">
-          <Reveal className="flex flex-wrap items-end justify-between gap-6 mb-12">
-            <SectionHeading align="left" eyebrow="Informasi Terkini" title="Berita Sekolah" />
-            <Link
-              to="/berita"
-              className="inline-flex items-center gap-2 rounded-full ring-1 ring-outline-variant bg-surface-container-lowest h-11 px-5 text-sm font-semibold text-primary hover:ring-primary/40 hover:shadow-sm transition-all"
-            >
-              Semua Berita <ArrowRight className="w-4 h-4" />
-            </Link>
-          </Reveal>
+      {/* ══════════ GURU ══════════ */}
+      <section id="guru" className="mx-auto max-w-7xl scroll-mt-20 px-6 py-24">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <SectionHeading eyebrow="Guru & Tenaga Pendidik" title="Pendidik yang Membimbing Siswa" />
+          {guru.length > GURU_AWAL && (
+            <button onClick={() => setSemuaGuru(v => !v)} aria-expanded={semuaGuru} className={TAUTAN}>
+              {semuaGuru ? 'Tampilkan lebih sedikit' : `Semua guru (${guru.length})`}
+              <ChevronDown className={`h-4 w-4 transition-transform ${semuaGuru ? 'rotate-180' : ''}`} />
+            </button>
+          )}
+        </div>
+        {!memuatGuru && guru.length === 0 ? (
+          <Kosong className="mt-12" icon={GraduationCap} judul="Data guru belum tersedia" teks="Profil tenaga pendidik akan segera ditampilkan." />
+        ) : (
+          <div className="mt-12 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
+            {memuatGuru
+              ? Array.from({ length: 4 }, (_, i) => <div key={i} className="mx-auto aspect-square w-full max-w-44 animate-pulse rounded-3xl bg-bone-200" />)
+              : (semuaGuru ? guru : guru.slice(0, GURU_AWAL)).map(g => (
+                <figure key={g.id} className="group text-center">
+                  <FotoGuru guru={g} />
+                  <figcaption className="mt-4">
+                    <p className="font-display font-bold leading-snug text-ink">{g.nama}</p>
+                    {g.mataPelajaran && <p className="mt-0.5 text-sm text-ink/60">{g.mataPelajaran}</p>}
+                  </figcaption>
+                </figure>
+              ))}
+          </div>
+        )}
+      </section>
 
-          {isLoadingBerita ? (
-            <div className="grid lg:grid-cols-2 gap-6" aria-hidden="true">
-              <div className="rounded-[1.75rem] bg-surface-container-lowest ring-1 ring-outline-variant/70 overflow-hidden">
-                <div className="aspect-[16/10] bg-surface-container animate-pulse" />
-                <div className="p-6 space-y-3">
-                  <div className="h-4 w-28 bg-surface-container animate-pulse rounded" />
-                  <div className="h-6 w-3/4 bg-surface-container animate-pulse rounded" />
-                  <div className="h-4 w-full bg-surface-container animate-pulse rounded" />
-                </div>
-              </div>
-              <div className="space-y-4">
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="flex gap-4 rounded-2xl bg-surface-container-lowest ring-1 ring-outline-variant/70 p-3">
-                    <div className="w-32 aspect-[4/3] rounded-xl bg-surface-container animate-pulse shrink-0" />
-                    <div className="flex-1 space-y-2 py-1">
-                      <div className="h-3 w-20 bg-surface-container animate-pulse rounded" />
-                      <div className="h-5 w-5/6 bg-surface-container animate-pulse rounded" />
-                    </div>
-                  </div>
-                ))}
+      {/* ══════════ BERITA ══════════ */}
+      <section id="berita" className="scroll-mt-20 bg-bone-100 py-24">
+        <div className="mx-auto max-w-7xl px-6">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <SectionHeading eyebrow="Berita & Kegiatan" title="Kabar Terbaru dari Sekolah" />
+            <Link to="/berita" className={TAUTAN}>Semua berita <ArrowRight className="h-4 w-4" /></Link>
+          </div>
+          {memuatBerita ? (
+            <div className="mt-12 grid gap-6 lg:grid-cols-2">
+              <div className="aspect-[16/11] animate-pulse rounded-3xl bg-bone-200" />
+              <div className="grid content-start gap-4">
+                {[1, 2, 3].map(i => <div key={i} className="h-36 animate-pulse rounded-3xl bg-bone-200" />)}
               </div>
             </div>
-          ) : berita.length === 0 ? (
-            <div className="py-16 flex flex-col items-center text-center gap-3 rounded-[1.75rem] border-2 border-dashed border-outline-variant bg-surface-container-lowest">
-              <Newspaper className="w-10 h-10 text-outline-variant" />
-              <p className="font-semibold text-on-surface">Belum ada berita</p>
-              <p className="text-sm text-on-surface-variant">Berita dan pengumuman sekolah akan tampil di sini.</p>
-            </div>
+          ) : !beritaUtama ? (
+            <Kosong className="mt-12" icon={Newspaper} judul="Belum ada berita" teks="Berita dan pengumuman sekolah akan tampil di sini." />
           ) : (
-            <div className={cn('grid gap-6', beritaLain.length > 0 && 'lg:grid-cols-2')}>
-              <Reveal>
-                <Link
-                  to={`/berita/${beritaUtama.slug}`}
-                  className="group h-full flex flex-col rounded-[1.75rem] bg-surface-container-lowest ring-1 ring-outline-variant/70 overflow-hidden hover:shadow-xl hover:ring-primary/30 transition-all"
-                >
-                  <div className="aspect-[16/10] bg-surface-container overflow-hidden">
-                    {beritaUtama.imageUrl ? (
-                      <img src={beritaUtama.imageUrl} alt={beritaUtama.judul} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" loading="lazy" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-outline-variant"><Newspaper className="w-14 h-14" /></div>
-                    )}
-                  </div>
-                  <div className="p-6 md:p-7 flex flex-col flex-1">
-                    <div className="flex items-center gap-3 mb-3 text-xs">
-                      <span className="font-semibold text-on-tertiary-fixed bg-tertiary-fixed px-2.5 py-1 rounded-full">Terbaru</span>
-                      <span className="text-on-surface-variant">{formatTanggal(beritaUtama.publishedAt ?? beritaUtama.createdAt)}</span>
-                    </div>
-                    <h3 className="font-display text-2xl font-bold text-on-surface leading-snug mb-3 line-clamp-2 group-hover:text-primary transition-colors">
-                      {beritaUtama.judul}
-                    </h3>
-                    {beritaUtama.ringkasan && <p className="text-on-surface-variant line-clamp-3 leading-relaxed">{beritaUtama.ringkasan}</p>}
-                    <span className="mt-auto pt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
-                      Baca selengkapnya <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                    </span>
-                  </div>
-                </Link>
-              </Reveal>
+            <div className={`mt-12 grid items-start gap-6 ${beritaLain.length > 0 ? 'lg:grid-cols-2' : 'mx-auto max-w-3xl'}`}>
+              <KartuBerita item={beritaUtama} varian="utama" />
               {beritaLain.length > 0 && (
-                <div className="flex flex-col gap-4">
-                  {beritaLain.slice(0, 3).map((b: any, i: number) => (
-                    <Reveal key={b.id} delay={i * 0.08}>
-                      <Link
-                        to={`/berita/${b.slug}`}
-                        className="group flex gap-4 rounded-2xl bg-surface-container-lowest ring-1 ring-outline-variant/70 p-3 hover:shadow-lg hover:ring-primary/30 transition-all"
-                      >
-                        <div className="w-32 sm:w-40 aspect-[4/3] rounded-xl overflow-hidden bg-surface-container shrink-0">
-                          {b.imageUrl ? (
-                            <img src={b.imageUrl} alt={b.judul} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-outline-variant"><Newspaper className="w-8 h-8" /></div>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0 py-1 pr-2 flex flex-col">
-                          <p className="text-xs text-on-surface-variant mb-1.5">{formatTanggal(b.publishedAt ?? b.createdAt)}</p>
-                          <h3 className="font-display font-bold text-on-surface leading-snug line-clamp-2 group-hover:text-primary transition-colors">{b.judul}</h3>
-                          {b.ringkasan && <p className="hidden sm:block text-sm text-on-surface-variant line-clamp-2 mt-1.5">{b.ringkasan}</p>}
-                        </div>
-                      </Link>
-                    </Reveal>
-                  ))}
-                </div>
+                <div className="grid content-start gap-4">{beritaLain.map(b => <KartuBerita key={b.id} item={b} />)}</div>
               )}
             </div>
           )}
         </div>
       </section>
 
-      {/* ═════════════════ TRACER ALUMNI ═════════════════ */}
-      <section id="alumni" className="relative overflow-hidden bg-primary text-on-primary px-4 sm:px-6 py-24">
-        <div className="absolute inset-0 bg-grid-light [mask-image:radial-gradient(ellipse_at_left,black,transparent_70%)]" aria-hidden="true" />
-        <div className="absolute -right-32 -bottom-32 w-[32rem] h-[32rem] rounded-full bg-primary-container blur-3xl" aria-hidden="true" />
-        <div className="relative max-w-6xl mx-auto grid lg:grid-cols-2 gap-14 items-center">
-          <Reveal className="space-y-6">
-            <SectionHeading
-              align="left"
-              tone="dark"
-              eyebrow="Tracer Alumni"
-              title="Lulusan kami berkarya di mana-mana"
-              desc="Pantau jejak karir & pendidikan alumni. Sudah lulus? Daftar mandiri dan jadi bagian dari komunitas."
-            />
-            <div className="flex flex-wrap gap-3">
-              <Link
-                to="/alumni/daftar"
-                className="inline-flex items-center gap-2 rounded-full bg-tertiary-fixed text-on-tertiary-fixed h-12 px-7 font-semibold hover:bg-white transition-colors active:translate-y-px"
-              >
-                Daftar Alumni <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </Reveal>
-
-          <Reveal delay={0.1}>
-            <div className="rounded-[2rem] bg-white/[0.06] ring-1 ring-white/15 backdrop-blur p-6 md:p-8">
-              <div className="flex items-end justify-between mb-6">
-                <div>
-                  <p className="text-sm text-on-primary/70">Total alumni terdata</p>
-                  <p className="font-display text-5xl font-extrabold tabular-nums tracking-tight">
-                    {isLoadingAlumni ? '—' : totalAlumni.toLocaleString('id-ID')}
-                  </p>
+      {/* ══════════ TRACER ALUMNI ══════════ */}
+      <section id="alumni" className="mx-auto max-w-7xl scroll-mt-20 px-6 py-24">
+        <div className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-navy-700 to-navy-950 px-6 py-14 text-white sm:px-14">
+          <div className="bg-kawung absolute inset-0 -z-10 text-white opacity-[0.07]" />
+          <div className="grid items-center gap-12 lg:grid-cols-2">
+            <Reveal>
+              <SectionHeading gelap eyebrow="Tracer Alumni" title="Jejak Lulusan Kami" desc="Lihat sebaran karir dan studi alumni. Sudah lulus? Daftarkan dirimu, data tampil setelah diverifikasi sekolah." />
+              <Link to="/alumni/daftar" className={`mt-8 ${TOMBOL_TERANG}`}>Daftar Alumni <ArrowRight className="h-4 w-4" /></Link>
+            </Reveal>
+            <Reveal delay={0.1}>
+              <div className="rounded-3xl bg-white/[0.07] p-6 ring-1 ring-white/15 sm:p-8">
+                <div className="flex items-end justify-between">
+                  <div>
+                    <p className="text-sm text-bone-100/70">Total alumni terdata</p>
+                    <p className="mt-1 font-display text-5xl font-extrabold tabular-nums tracking-tight">{alumni ? angka(totalAlumni) : '—'}</p>
+                  </div>
+                  <GraduationCap className="h-10 w-10 text-bone-300" />
                 </div>
-                <Users className="w-10 h-10 text-tertiary-fixed" />
+                <ul className="mt-7 space-y-5">
+                  {rincianAlumni.map(({ Icon, label, nilai }) => {
+                    const persen = totalAlumni > 0 ? Math.round((nilai / totalAlumni) * 100) : 0;
+                    return (
+                      <li key={label}>
+                        <div className="mb-2 flex items-center justify-between">
+                          <span className="flex items-center gap-2 font-semibold"><Icon className="h-4 w-4 text-bone-300" /> {label}</span>
+                          <span className="text-sm tabular-nums text-bone-100/80">{alumni ? `${angka(nilai)} · ${persen}%` : '—'}</span>
+                        </div>
+                        <div className="h-2.5 overflow-hidden rounded-full bg-white/10">
+                          <div className="h-full rounded-full bg-bone-300 transition-[width] duration-1000" style={{ width: `${persen}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
-              <ul className="space-y-5">
-                {alumniRincian.map(({ Icon, label, value }) => {
-                  const pct = totalAlumni > 0 ? Math.round((value / totalAlumni) * 100) : 0;
-                  return (
-                    <li key={label}>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="flex items-center gap-2 font-semibold">
-                          <Icon className="w-4 h-4 text-tertiary-fixed" /> {label}
-                        </span>
-                        <span className="text-sm tabular-nums text-on-primary/80">
-                          {isLoadingAlumni ? '—' : `${value.toLocaleString('id-ID')} · ${pct}%`}
-                        </span>
-                      </div>
-                      <div className="h-2.5 rounded-full bg-white/10 overflow-hidden" role="presentation">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-tertiary-fixed to-on-tertiary-container transition-[width] duration-1000"
-                          style={{ width: isLoadingAlumni ? '0%' : `${pct}%` }}
-                        />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          </Reveal>
+            </Reveal>
+          </div>
         </div>
       </section>
 
-      {/* ═════════════════ CTA ═════════════════ */}
-      <section className="px-4 sm:px-6 py-20">
-        <Reveal className="max-w-6xl mx-auto">
-          <div className="relative overflow-hidden rounded-[2rem] bg-tertiary-fixed px-8 py-12 md:px-14 md:py-14 flex flex-col md:flex-row md:items-center justify-between gap-8">
-            <div className="absolute -right-10 -top-10 w-56 h-56 bg-dots rounded-full opacity-70" aria-hidden="true" />
-            <div className="relative max-w-xl">
-              <h2 className="font-display text-2xl md:text-3xl font-extrabold text-on-tertiary-fixed leading-tight">
-                Siap belajar dan mengajar dengan lebih mudah?
-              </h2>
-              <p className="mt-3 text-on-tertiary-fixed/80">
-                Masuk ke portal untuk mengikuti ujian, mengelola kelas, dan memantau perkembangan akademik.
-              </p>
-            </div>
-            <Link
-              to="/login"
-              className="relative inline-flex items-center justify-center gap-2 rounded-full bg-primary text-on-primary h-12 px-8 font-semibold hover:bg-primary-container transition-colors shrink-0"
-            >
-              Masuk Portal <ArrowRight className="w-4 h-4" />
-            </Link>
+      {/* ══════════ KONTAK ══════════ */}
+      <section id="kontak" className="scroll-mt-20 bg-bone-100 py-24">
+        <div className="mx-auto grid max-w-7xl gap-10 px-6 lg:grid-cols-5">
+          <div className="lg:col-span-2">
+            <SectionHeading eyebrow="Kontak" title="Hubungi & Kunjungi Kami" desc="Untuk informasi dan layanan sekolah, silakan hubungi kami." />
+            {kontak.length > 0 ? (
+              <ul className="mt-10 space-y-4">
+                {kontak.map(({ Icon, label, nilai, href }) => (
+                  <li key={label} className="flex gap-4 rounded-2xl bg-white p-5 ring-1 ring-bone-200">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-navy-50 text-navy-700"><Icon className="h-5 w-5" /></span>
+                    <div className="min-w-0">
+                      <p className="text-sm text-ink/60">{label}</p>
+                      {href
+                        ? <a href={href} className="break-words font-medium text-ink hover:text-navy-700">{nilai}</a>
+                        : <p className="whitespace-pre-line font-medium text-ink">{nilai}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-10 text-ink/60">Belum ada informasi kontak.</p>
+            )}
           </div>
-        </Reveal>
+          <div className="min-h-80 overflow-hidden rounded-3xl bg-white ring-1 ring-bone-200 lg:col-span-3">
+            {cfg.mapsEmbedUrl ? (
+              <iframe src={cfg.mapsEmbedUrl} className="h-full min-h-80 w-full" loading="lazy" referrerPolicy="no-referrer-when-downgrade" title={`Peta lokasi ${namaSekolah}`} />
+            ) : (
+              <div className="relative grid h-full min-h-80 place-items-center text-center">
+                <div className="bg-kawung absolute inset-0 text-navy-700 opacity-[0.06]" />
+                <div className="relative">
+                  <MapPin className="mx-auto h-12 w-12 text-navy-700" />
+                  <p className="mt-3 text-sm text-ink/60">Peta lokasi belum tersedia.</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </section>
-
-      <SiteFooter />
-    </div>
+    </PublicLayout>
   );
 }

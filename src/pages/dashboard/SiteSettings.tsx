@@ -9,6 +9,7 @@ import {
 const FITUR_ICON_KEYS = [
   'FileText', 'CalendarCheck', 'GraduationCap', 'ClipboardList', 'Newspaper',
   'ShieldCheck', 'Users', 'BookOpen', 'Briefcase', 'Target', 'Compass', 'Lightbulb',
+  'Fish', 'Cpu', 'Car', 'Wrench',
 ];
 
 interface FiturItem { icon: string; title: string; desc: string }
@@ -473,7 +474,7 @@ export default function SiteSettings() {
       </Section>
 
       {/* Sticky save bar */}
-      <div className="fixed bottom-0 left-0 right-0 lg:left-64 bg-surface-container-lowest border-t border-outline-variant px-4 py-3 shadow-lg z-30">
+      <div className="fixed bottom-0 left-0 right-0 lg:left-72 bg-surface-container-lowest border-t border-outline-variant px-4 py-3 shadow-lg z-30">
         <div className="max-w-7xl mx-auto flex justify-end">
           <Button onClick={handleSave} disabled={isSaving}>
             {isSaving ? <><Spinner />Menyimpan...</> : <><Save className="w-4 h-4 mr-1.5" /> Simpan Semua Perubahan</>}

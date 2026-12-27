@@ -1,13 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 @import "tailwindcss";
 
-/* ============================================================
-   Fallback font dgn metrics disesuaikan Inter — kurangi CLS saat
-   font swap. Browser pakai "Inter Fallback" (Arial dgn size-adjust)
-   sampai Inter selesai di-fetch dari Google Fonts. Metrics match,
-   jadi text reflow minimum saat swap.
-   Values berdasarkan Inter font metrics standard.
-   ============================================================ */
 @font-face {
   font-family: 'Inter Fallback';
   src: local('Arial');
@@ -18,67 +11,99 @@
 }
 
 /* ============================================================
-   DESIGN SYSTEM — Precision Assessment System
-   Tailwind v4 CSS-first config: token ini otomatis jadi util class
-   (bg-primary, text-on-surface, rounded-lg, text-body-question, dst.)
+   DESIGN SYSTEM — Academic Clarity (DESIGN.md)
+   Tailwind v4 CSS-first config
    ============================================================ */
 @theme {
   /* — Font — */
   --font-sans: "Inter", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
-  /* Font judul untuk halaman publik (landing, berita, login) */
-  --font-display: "Plus Jakarta Sans", "Inter", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
 
-  /* — Colors (Material 3-ish, ramah ujian) — */
-  --color-primary: #00236f;
+  /* — Font & palet utama: navi, putih tulang, hitam — */
+  --font-body: "Instrument Sans", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-navy-50: #f0f3f9;
+  --color-navy-100: #dde4f0;
+  --color-navy-200: #bccae0;
+  --color-navy-300: #8fa5c8;
+  --color-navy-600: #2a4a80;
+  --color-navy-700: #1d3869;
+  --color-navy-800: #162c54;
+  --color-navy-900: #102141;
+  --color-navy-950: #0a162d;
+  --color-bone-50: #fbf9f4;
+  --color-bone-100: #f5f1e8;
+  --color-bone-200: #eae3d4;
+  --color-bone-300: #dccfb8;
+  --color-ink: #0d0d0f;
+
+  /* — Colors — */
+  --color-primary: #1d3869;
   --color-on-primary: #ffffff;
-  --color-primary-container: #1e3a8a;
-  --color-on-primary-container: #90a8ff;
-  --color-inverse-primary: #b6c4ff;
+  --color-primary-container: #102141;
+  --color-on-primary-container: #dde4f0;
+  --color-inverse-primary: #bccae0;
+  --color-primary-fixed: #dde4f0;
+  --color-primary-fixed-dim: #bccae0;
+  --color-on-primary-fixed: #0a162d;
+  --color-on-primary-fixed-variant: #162c54;
 
-  --color-secondary: #006a61;
+  /* secondary = berhasil (hijau), tertiary = peringatan (kuning) */
+  --color-secondary: #15803d;
   --color-on-secondary: #ffffff;
-  --color-secondary-container: #86f2e4;
-  --color-on-secondary-container: #006f66;
+  --color-secondary-container: #bbf7d0;
+  --color-on-secondary-container: #166534;
+  --color-secondary-fixed: #dfe3e7;
+  --color-secondary-fixed-dim: #c3c7cb;
+  --color-on-secondary-fixed: #171c1f;
+  --color-on-secondary-fixed-variant: #43474b;
 
-  --color-tertiary: #3e2400;
+  --color-tertiary: #b45309;
   --color-on-tertiary: #ffffff;
-  --color-tertiary-container: #5c3800;
-  --color-on-tertiary-container: #ef9900;
-  --color-tertiary-fixed: #ffddb8;
-  --color-on-tertiary-fixed: #2a1700;
+  --color-tertiary-container: #3c4c61;
+  --color-on-tertiary-container: #b45309;
+  --color-tertiary-fixed: #fef3c7;
+  --color-tertiary-fixed-dim: #dccfb8;
+  --color-on-tertiary-fixed: #78350f;
+  --color-on-tertiary-fixed-variant: #38485d;
 
   --color-error: #ba1a1a;
   --color-on-error: #ffffff;
   --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
 
-  --color-surface: #f8f9fa;
-  --color-surface-dim: #d9dadb;
-  --color-surface-bright: #f8f9fa;
+  --color-surface: #fbf9f4;
+  --color-surface-dim: #dccfb8;
+  --color-surface-bright: #fbf9f4;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f3f4f5;
-  --color-surface-container: #edeeef;
-  --color-surface-container-high: #e7e8e9;
-  --color-surface-container-highest: #e1e3e4;
-  --color-on-surface: #191c1d;
-  --color-on-surface-variant: #444651;
+  --color-surface-container-low: #fbf9f4;
+  --color-surface-container: #f5f1e8;
+  --color-surface-container-high: #f0eadc;
+  --color-surface-container-highest: #eae3d4;
+  --color-on-surface: #0d0d0f;
+  --color-on-surface-variant: #4d4b47;
+  --color-surface-variant: #eae3d4;
 
-  --color-outline: #757682;
-  --color-outline-variant: #c5c5d3;
+  --color-outline: #7d786d;
+  --color-outline-variant: #e0d6c2;
 
-  --color-inverse-surface: #2e3132;
-  --color-inverse-on-surface: #f0f1f2;
-  --color-surface-tint: #4059aa;
+  --color-inverse-surface: #102141;
+  --color-inverse-on-surface: #f5f1e8;
+  --color-surface-tint: #2a4a80;
 
-  --color-background: #f8f9fa;
-  --color-on-background: #191c1d;
+  --color-background: #fbf9f4;
+  --color-on-background: #0d0d0f;
 
-  /* — Border radius — sudut tegas, hanya badge/avatar yg fully round — */
-  --radius: 0.125rem;
-  --radius-lg: 0.25rem;
-  --radius-xl: 0.5rem;
-  --radius-full: 0.75rem;
+  /* — Border radius — */
+  --radius: 0.5rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 2rem;
+  --radius-full: 9999px;
 
-  /* — Font size tokens (body soal 18px, heading hirarkis) — */
+  /* — Font sizes — exam system tokens, jangan ubah — */
   --text-body-question: 18px;
   --text-body-question--line-height: 28px;
 
@@ -98,10 +123,28 @@
   --text-headline-md--line-height: 32px;
   --text-headline-md--font-weight: 600;
 
-  --text-headline-lg: 32px;
+  --text-headline-lg: 30px;
   --text-headline-lg--line-height: 40px;
-  --text-headline-lg--letter-spacing: -0.02em;
-  --text-headline-lg--font-weight: 700;
+  --text-headline-lg--font-weight: 600;
+
+  /* — Animasi — */
+  --animate-fade-in: fadeIn 0.5s ease-out;
+  --animate-fade-in-up: fadeInUp 0.5s ease-out;
+  --animate-fade-in-down: fadeInDown 0.5s ease-out;
+  --animate-pulse-slow: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+
+  @keyframes fadeIn {
+    0%   { opacity: 0; }
+    100% { opacity: 1; }
+  }
+  @keyframes fadeInUp {
+    0%   { opacity: 0; transform: translateY(10px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeInDown {
+    0%   { opacity: 0; transform: translateY(-10px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
 }
 
 @layer base {
@@ -110,24 +153,86 @@
   }
 }
 
-/* ============================================================
-   Utilitas halaman publik
-   ============================================================ */
-@layer utilities {
-  /* Pola grid halus untuk latar hero gelap */
-  .bg-grid-light {
-    background-image:
-      linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
-    background-size: 48px 48px;
-  }
-  /* Pola titik halus untuk latar terang */
-  .bg-dots {
-    background-image: radial-gradient(rgb(0 35 111 / 0.08) 1px, transparent 1px);
-    background-size: 22px 22px;
-  }
+/* Panah dropdown. Panah bawaan browser menempel di garis tepi, jadi diganti untuk semua <select>.
+   Sengaja di luar @layer supaya jarak kanannya tidak ditimpa kelas px-*. */
+select {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234d4b47' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+  text-overflow: ellipsis;
 }
 
-html {
-  scroll-padding-top: 5rem; /* agar section tidak tertutup navbar sticky */
+/* ─── Landing page utilities ─── */
+
+/* Motif kawung tipis sebagai tekstur latar; warna mengikuti currentColor. */
+@utility bg-kawung {
+  background-color: currentColor;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cg fill='none' stroke='black' stroke-width='1.2'%3E%3Cellipse cx='24' cy='12' rx='6' ry='10'/%3E%3Cellipse cx='24' cy='36' rx='6' ry='10'/%3E%3Cellipse cx='12' cy='24' rx='10' ry='6'/%3E%3Cellipse cx='36' cy='24' rx='10' ry='6'/%3E%3Ccircle cx='24' cy='24' r='1.6' fill='black'/%3E%3Ccircle cx='0' cy='0' r='1.6' fill='black'/%3E%3Ccircle cx='48' cy='0' r='1.6' fill='black'/%3E%3Ccircle cx='0' cy='48' r='1.6' fill='black'/%3E%3Ccircle cx='48' cy='48' r='1.6' fill='black'/%3E%3C/g%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cg fill='none' stroke='black' stroke-width='1.2'%3E%3Cellipse cx='24' cy='12' rx='6' ry='10'/%3E%3Cellipse cx='24' cy='36' rx='6' ry='10'/%3E%3Cellipse cx='12' cy='24' rx='10' ry='6'/%3E%3Cellipse cx='36' cy='24' rx='10' ry='6'/%3E%3Ccircle cx='24' cy='24' r='1.6' fill='black'/%3E%3Ccircle cx='0' cy='0' r='1.6' fill='black'/%3E%3Ccircle cx='48' cy='0' r='1.6' fill='black'/%3E%3Ccircle cx='0' cy='48' r='1.6' fill='black'/%3E%3Ccircle cx='48' cy='48' r='1.6' fill='black'/%3E%3C/g%3E%3C/svg%3E");
+  -webkit-mask-size: 48px 48px;
+  mask-size: 48px 48px;
+}
+
+/* Ilustrasi hero: bintang berkelip, bendera berkibar, sinyal menara, ikan melompat */
+@keyframes hero-kelip {
+  0%, 100% { opacity: 0.25; }
+  50%      { opacity: 0.9; }
+}
+@keyframes hero-kibar {
+  0%, 100% { transform: skewY(0deg) scaleX(1); }
+  50%      { transform: skewY(-4deg) scaleX(0.94); }
+}
+.hero-bintang { animation: hero-kelip 4s ease-in-out infinite; }
+.hero-bendera {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: hero-kibar 3s ease-in-out infinite;
+}
+
+@keyframes hero-lompat {
+  0%, 100% { transform: translateY(6px); }
+  50%      { transform: translateY(-8px); }
+}
+.hero-sinyal { animation: hero-kelip 2.4s ease-in-out infinite; }
+.hero-ikan { animation: hero-lompat 3.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-bintang, .hero-bendera, .hero-sinyal, .hero-ikan { animation: none; }
+}
+
+/* ── Sonner Toast Overrides ───────────────────────── */
+[data-sonner-toaster] {
+  font-family: var(--font-body) !important;
+}
+
+[data-sonner-toast] {
+  padding: 12px 16px !important;
+}
+
+[data-sonner-toast][data-type="success"] [data-icon] {
+  color: var(--color-secondary, #5a5f62) !important;
+}
+
+[data-sonner-toast][data-type="error"] [data-icon] {
+  color: var(--color-error, #ba1a1a) !important;
+}
+
+[data-sonner-toast][data-type="warning"] [data-icon] {
+  color: #BA7517 !important;
+}
+
+[data-sonner-toast][data-type="info"] [data-icon] {
+  color: var(--color-primary, #1d3869) !important;
+}
+
+[data-sonner-toast][data-mounted="true"] {
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+/* Blokir semua output print di halaman ujian */
+@media print {
+  body { display: none !important; }
 }
