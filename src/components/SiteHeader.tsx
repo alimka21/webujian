@@ -85,7 +85,7 @@ export default function SiteHeader() {
       <header className={`sticky top-0 z-40 border-b border-bone-200 bg-bone-50/95 backdrop-blur transition-shadow ${tergulir || menuTerbuka ? 'shadow-lg shadow-ink/5' : ''}`}>
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-4 py-3 sm:px-6">
           <button onClick={() => buka('beranda')} className="flex min-w-0 items-center gap-3 text-left">
-            <Lambang logoUrl={cfg.logoUrl} nama={namaSekolah} className="h-11 w-11" />
+            <Lambang logoUrl={cfg.logoUrl} nama={namaSekolah} className="h-12 w-12" />
             <span className="min-w-0">
               <span className="block truncate font-display text-base font-extrabold leading-tight text-ink sm:text-lg">{namaSekolah}</span>
               {cfg.jenjang && <span className="block truncate text-xs text-ink/60">Jenjang {cfg.jenjang}</span>}

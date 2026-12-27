@@ -209,7 +209,7 @@ export default function LandingPage() {
           >
             <div className="relative mx-auto max-w-md overflow-hidden rounded-[2rem] border border-white/10 bg-navy-900/60 p-8 shadow-2xl backdrop-blur">
               {cfg.heroImageUrl && <img src={cfg.heroImageUrl} alt={namaSekolah} className="-mx-8 -mt-8 mb-6 aspect-video w-[calc(100%+4rem)] max-w-none object-cover" />}
-              <div className={`relative mx-auto grid place-items-center rounded-full bg-white p-3 shadow-xl ring-8 ring-white/10 ${cfg.heroImageUrl ? '-mt-20 h-28 w-28' : 'h-36 w-36'}`}>
+              <div className={`relative mx-auto grid place-items-center rounded-full bg-white p-4 shadow-xl ring-8 ring-white/10 ${cfg.heroImageUrl ? '-mt-20 h-28 w-28' : 'h-36 w-36'}`}>
                 <Lambang logoUrl={cfg.logoUrl} nama={namaSekolah} className="h-full w-full" />
               </div>
               <p className="mt-6 text-center text-xs font-semibold uppercase tracking-[0.25em] text-bone-300">Identitas Sekolah</p>
@@ -252,10 +252,10 @@ export default function LandingPage() {
       </section>
 
       {/* ══════════ PROFIL ══════════ */}
-      <div id="profil" className={`scroll-mt-20 ${cfgSiap ? '' : 'min-h-[60rem]'}`}>
-        <section className="mx-auto max-w-7xl px-6 py-24">
+      <div id="profil" className={`scroll-mt-20 ${cfgSiap ? '' : 'min-h-[44rem]'}`}>
+        <section className="mx-auto max-w-7xl px-6 py-10 lg:py-14">
           {adaSambutan && (
-            <div className="mb-20 grid items-center gap-14 lg:grid-cols-12">
+            <div className="mb-10 grid items-center gap-10 lg:mb-14 lg:grid-cols-12">
               <Reveal className="lg:col-span-5">
                 <div className="relative mx-auto max-w-sm">
                   <div className="absolute -left-4 -top-4 h-full w-full rounded-[2rem] bg-bone-300" />
@@ -298,7 +298,7 @@ export default function LandingPage() {
           </dl>
 
           {(sejarah || cfg.profilImageUrl) && (
-            <div className={`mt-24 grid items-center gap-14 ${sejarah && cfg.profilImageUrl ? 'lg:grid-cols-2' : ''}`}>
+            <div className={`mt-10 grid items-center gap-10 lg:mt-8 ${sejarah && cfg.profilImageUrl ? 'lg:grid-cols-2' : ''}`}>
               {cfg.profilImageUrl && (
                 <Reveal>
                   <div className="aspect-[4/3] overflow-hidden rounded-[2rem] bg-bone-200 shadow-lg shadow-ink/10">
@@ -317,11 +317,11 @@ export default function LandingPage() {
         </section>
 
         {(visi || misi.length > 0 || tujuan) && (
-          <section className="relative overflow-hidden bg-bone-100 py-24">
+          <section className="relative overflow-hidden bg-bone-100 py-10 lg:py-14">
             <div className="bg-kawung pointer-events-none absolute inset-0 text-navy-700 opacity-[0.035]" />
             <div className="relative mx-auto max-w-7xl px-6">
               <SectionHeading eyebrow="Profil Sekolah" title="Visi, Misi, dan Tujuan" center />
-              <div className="mt-14 grid gap-6 lg:grid-cols-5">
+              <div className="mt-8 grid gap-6 lg:grid-cols-5">
                 {visi && (
                   <Reveal className={misi.length > 0 ? 'lg:col-span-2' : 'lg:col-span-5'}>
                     <div className="relative isolate h-full overflow-hidden rounded-3xl bg-navy-800 p-8 text-white sm:p-10">
@@ -365,9 +365,9 @@ export default function LandingPage() {
       </div>
 
       {/* ══════════ JURUSAN ══════════ */}
-      <section id="jurusan" className="mx-auto max-w-7xl scroll-mt-20 px-6 py-24">
+      <section id="jurusan" className="mx-auto max-w-7xl scroll-mt-20 px-6 py-10 lg:py-14">
         <SectionHeading eyebrow="Kompetensi Keahlian" title="Tiga Jurusan, Tiga Jalan Karir" desc="Pilih bidang keahlian yang sesuai dengan minat dan rencana masa depanmu." center />
-        <div className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {JURUSAN.map((item, i) => (
             <Reveal key={item.nama} delay={i * 0.08} className="h-full"><KartuJurusan item={item} /></Reveal>
           ))}
@@ -375,10 +375,10 @@ export default function LandingPage() {
       </section>
 
       {/* ══════════ FITUR UNGGULAN ══════════ */}
-      <section id="fitur" className="bg-bone-100 py-24">
+      <section id="fitur" className="bg-bone-100 py-10 lg:py-14">
         <div className="mx-auto max-w-7xl px-6">
           <SectionHeading eyebrow="Yang Kami Tawarkan" title="Fitur Unggulan" center />
-          <div className={`mt-14 grid gap-6 sm:grid-cols-2 ${fitur.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+          <div className={`mt-8 grid gap-6 sm:grid-cols-2 ${fitur.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
             {fitur.map((item, i) => {
               const Icon = FITUR_ICON_MAP[item.icon] || FileText;
               return (
@@ -396,7 +396,7 @@ export default function LandingPage() {
       </section>
 
       {/* ══════════ GURU ══════════ */}
-      <section id="guru" className="mx-auto max-w-7xl scroll-mt-20 px-6 py-24">
+      <section id="guru" className="mx-auto max-w-7xl scroll-mt-20 px-6 py-10 lg:py-14">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <SectionHeading eyebrow="Guru & Tenaga Pendidik" title="Pendidik yang Membimbing Siswa" />
           {guru.length > GURU_AWAL && (
@@ -407,9 +407,9 @@ export default function LandingPage() {
           )}
         </div>
         {!memuatGuru && guru.length === 0 ? (
-          <Kosong className="mt-12" icon={GraduationCap} judul="Data guru belum tersedia" teks="Profil tenaga pendidik akan segera ditampilkan." />
+          <Kosong className="mt-8" icon={GraduationCap} judul="Data guru belum tersedia" teks="Profil tenaga pendidik akan segera ditampilkan." />
         ) : (
-          <div className="mt-12 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
             {memuatGuru
               ? Array.from({ length: 4 }, (_, i) => <div key={i} className="mx-auto aspect-square w-full max-w-44 animate-pulse rounded-3xl bg-bone-200" />)
               : (semuaGuru ? guru : guru.slice(0, GURU_AWAL)).map(g => (
@@ -426,23 +426,23 @@ export default function LandingPage() {
       </section>
 
       {/* ══════════ BERITA ══════════ */}
-      <section id="berita" className="scroll-mt-20 bg-bone-100 py-24">
+      <section id="berita" className="scroll-mt-20 bg-bone-100 py-10 lg:py-14">
         <div className="mx-auto max-w-7xl px-6">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <SectionHeading eyebrow="Berita & Kegiatan" title="Kabar Terbaru dari Sekolah" />
             <Link to="/berita" className={TAUTAN}>Semua berita <ArrowRight className="h-4 w-4" /></Link>
           </div>
           {memuatBerita ? (
-            <div className="mt-12 grid gap-6 lg:grid-cols-2">
+            <div className="mt-8 grid gap-6 lg:grid-cols-2">
               <div className="aspect-[16/11] animate-pulse rounded-3xl bg-bone-200" />
               <div className="grid content-start gap-4">
                 {[1, 2, 3].map(i => <div key={i} className="h-36 animate-pulse rounded-3xl bg-bone-200" />)}
               </div>
             </div>
           ) : !beritaUtama ? (
-            <Kosong className="mt-12" icon={Newspaper} judul="Belum ada berita" teks="Berita dan pengumuman sekolah akan tampil di sini." />
+            <Kosong className="mt-8" icon={Newspaper} judul="Belum ada berita" teks="Berita dan pengumuman sekolah akan tampil di sini." />
           ) : (
-            <div className={`mt-12 grid items-start gap-6 ${beritaLain.length > 0 ? 'lg:grid-cols-2' : 'mx-auto max-w-3xl'}`}>
+            <div className={`mt-8 grid items-start gap-6 ${beritaLain.length > 0 ? 'lg:grid-cols-2' : 'mx-auto max-w-3xl'}`}>
               <KartuBerita item={beritaUtama} varian="utama" />
               {beritaLain.length > 0 && (
                 <div className="grid content-start gap-4">{beritaLain.map(b => <KartuBerita key={b.id} item={b} />)}</div>
@@ -453,8 +453,8 @@ export default function LandingPage() {
       </section>
 
       {/* ══════════ TRACER ALUMNI ══════════ */}
-      <section id="alumni" className="mx-auto max-w-7xl scroll-mt-20 px-6 py-24">
-        <div className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-navy-700 to-navy-950 px-6 py-14 text-white sm:px-14">
+      <section id="alumni" className="mx-auto max-w-7xl scroll-mt-20 px-6 py-10 lg:py-14">
+        <div className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-navy-700 to-navy-950 px-6 py-10 text-white sm:px-12">
           <div className="bg-kawung absolute inset-0 -z-10 text-white opacity-[0.07]" />
           <div className="grid items-center gap-12 lg:grid-cols-2">
             <Reveal>
@@ -493,12 +493,12 @@ export default function LandingPage() {
       </section>
 
       {/* ══════════ KONTAK ══════════ */}
-      <section id="kontak" className="scroll-mt-20 bg-bone-100 py-24">
+      <section id="kontak" className="scroll-mt-20 bg-bone-100 py-10 lg:py-14">
         <div className="mx-auto grid max-w-7xl gap-10 px-6 lg:grid-cols-5">
           <div className="lg:col-span-2">
             <SectionHeading eyebrow="Kontak" title="Hubungi & Kunjungi Kami" desc="Untuk informasi dan layanan sekolah, silakan hubungi kami." />
             {kontak.length > 0 ? (
-              <ul className="mt-10 space-y-4">
+              <ul className="mt-6 space-y-3">
                 {kontak.map(({ Icon, label, nilai, href }) => (
                   <li key={label} className="flex gap-4 rounded-2xl bg-white p-5 ring-1 ring-bone-200">
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-navy-50 text-navy-700"><Icon className="h-5 w-5" /></span>
@@ -512,7 +512,7 @@ export default function LandingPage() {
                 ))}
               </ul>
             ) : (
-              <p className="mt-10 text-ink/60">Belum ada informasi kontak.</p>
+              <p className="mt-6 text-ink/60">Belum ada informasi kontak.</p>
             )}
           </div>
           <div className="min-h-80 overflow-hidden rounded-3xl bg-white ring-1 ring-bone-200 lg:col-span-3">

@@ -37,7 +37,7 @@ export default function SiteFooter() {
         {/* Kolom 1: Brand */}
         <div className="space-y-6 lg:col-span-5">
           <div className="flex items-center gap-2.5">
-            <Lambang logoUrl={cfg.logoUrl} nama={namaSekolah} className="h-11 w-11" />
+            <Lambang logoUrl={cfg.logoUrl} nama={namaSekolah} className="h-14 w-14" />
             <div className="flex flex-col">
               <span className="font-display font-extrabold text-lg leading-tight text-white">{namaSekolah}</span>
               {cfg.jenjang && (

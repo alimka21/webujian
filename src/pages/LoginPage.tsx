@@ -104,7 +104,7 @@ export default function LoginPage() {
         <HeroIlustrasi className="absolute inset-x-0 bottom-0 -z-10 h-56 w-full lg:h-[44%]" />
 
         <Link to="/" className="flex w-fit max-w-full items-center gap-3">
-          <Lambang logoUrl={cfg.logoUrl} nama={schoolName} className="h-11 w-11 ring-2 ring-white/20" />
+          <Lambang logoUrl={cfg.logoUrl} nama={schoolName} className="h-14 w-14" />
           <span className="min-w-0">
             <span className="block truncate font-display text-lg font-extrabold leading-tight tracking-tight">{schoolName}</span>
             <span className="block text-xs text-bone-100/70">Portal Akademik</span>

@@ -129,7 +129,7 @@ export default function DashboardLayout() {
       {/* Branding */}
       <div className="px-6 py-6 flex items-center justify-between border-b border-white/10">
         <div className="flex items-center gap-3 min-w-0">
-          <Lambang logoUrl={siteLogo} nama={siteName} className="h-10 w-10" />
+          <Lambang logoUrl={siteLogo} nama={siteName} className="h-12 w-12" />
           <div className="min-w-0">
             <h1 className="font-display text-[17px] font-bold text-white leading-tight tracking-tight truncate">
               {siteName}

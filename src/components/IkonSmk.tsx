@@ -46,27 +46,9 @@ export function Mobil({ transform, warna, kaca, roda = '#0a162d', pelek = '#dccf
 }
 
 /**
- * Lambang bawaan bila admin belum mengunggah logo: roda gigi (otomotif) yang memuat
- * ikan (perikanan) dan jalur sirkuit (komputer). Warna mengikuti currentColor.
+ * Logo sekolah dari Pengaturan Situs, atau /logo.png selama belum termuat.
+ * Jangan dibulatkan: logo berbentuk segi lima, sudutnya akan terpotong.
  */
-export function LambangSmk({ className = '' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 48 48" className={className} aria-hidden="true" focusable="false">
-      <path d={jalurGigi(24, 24, 23, 19, 12)} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
-      <path d="M14 19 C18 13.5 27 13.5 31.5 19 C27 24.5 18 24.5 14 19 Z M15 19 L9.5 14.8 Q11.2 19 9.5 23.2 Z" fill="currentColor" />
-      <path d="M13 31 H20 L23 28 H28 L31 31 H35 M24 28 V35" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <g fill="currentColor"><circle cx="13" cy="31" r="2.2" /><circle cx="35" cy="31" r="2.2" /><circle cx="24" cy="36" r="2.2" /></g>
-    </svg>
-  );
-}
-
-/** Logo sekolah, atau lambang SMK bila logo belum diunggah admin. */
 export function Lambang({ logoUrl, nama, className }: { logoUrl?: string; nama: string; className: string }) {
-  return logoUrl ? (
-    <img src={logoUrl} alt={`Logo ${nama}`} className={`${className} shrink-0 rounded-full bg-white object-contain p-0.5`} />
-  ) : (
-    <span className={`${className} grid shrink-0 place-items-center rounded-full bg-navy-700 text-white`} aria-hidden="true">
-      <LambangSmk className="h-[72%] w-[72%]" />
-    </span>
-  );
+  return <img src={logoUrl || '/logo.png'} alt={`Logo ${nama}`} className={`${className} shrink-0 object-contain`} />;
 }
